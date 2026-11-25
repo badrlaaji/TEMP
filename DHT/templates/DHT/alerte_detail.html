@@ -1,0 +1,91 @@
+{% extends "DHT/base.html" %}
+{% load static coldchain %}
+{% block title %}Alerte #{{ alerte.pk }}{% endblock %}
+{% block content %}
+<p class="small" style="margin:0 0 14px"><a href="{% url 'alertes' %}">← Toutes les alertes</a></p>
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Alerte #{{ alerte.pk }} · {{ alerte.cree_le|date:"l d F Y à H:i" }}</p>
+        <h1>{{ alerte.get_type_display }}</h1>
+        <p class="subtitle">
+            {% if alerte.type == "hors_ligne" %}Aucune mesure reçue depuis {{ alerte.valeur|floatformat:0 }} min au déclenchement.
+            {% elif alerte.type == "test" %}Alerte de test, utile pour vérifier Telegram et l’escalade.
+            {% else %}Déclenchée à {{ alerte.valeur|floatformat:1 }} {{ alerte.unite }} (seuil {{ alerte.seuil|floatformat:1 }} {{ alerte.unite }}) · pire valeur {{ alerte.valeur_extreme|floatformat:1 }} {{ alerte.unite }}{% endif %}
+            {% if alerte.retour_normale_le %} · retour à la normale le {{ alerte.retour_normale_le|date:"d/m à H:i" }}{% endif %}
+        </p>
+    </div>
+    {% statut_alerte alerte %}
+</header>
+
+<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start">
+    <div>
+        <section class="panel">
+            <div class="section-head" style="margin-bottom:20px"><h2>Escalade</h2>
+                <p>{% if alerte.est_ouverte %}{% if alerte.escalade_le %}Prochain niveau : <b>{{ alerte.escalade_niveau_nom }}</b> <span data-countdown="{{ alerte.escalade_le|date:'c' }}">à {{ alerte.escalade_le|date:"H:i" }}</span>{% else %}Niveau maximal atteint{% endif %}{% else %}Escalade arrêtée par la validation{% endif %}</p>
+            </div>
+            <div class="steps" style="--n:{{ etapes|length|add:1 }}">
+                {% for e in etapes %}
+                <div class="step {% if e.notifie_le %}is-done{% endif %} {% if alerte.est_ouverte and alerte.niveau_actuel == e.niveau %}is-current{% endif %}">
+                    <div class="step-dot">{{ forloop.counter }}</div>
+                    <h4>{{ e.nom }}</h4>
+                    <p>{% for u in e.membres %}{{ u|nom_affiche }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+                    <p>{% if e.notifie_le %}Sollicité le {{ e.notifie_le|date:"d/m H:i" }}{% if e.sans_canal %}<br><span style="color:var(--serious-ink)">⚠ aucun canal actif (Telegram non lié)</span>{% endif %}{% elif alerte.est_ouverte %}Pas encore prévenu{% else %}Non sollicité{% endif %}</p>
+                </div>
+                {% endfor %}
+                <div class="step {% if not alerte.est_ouverte %}is-ack{% endif %}">
+                    <div class="step-dot">{% icon "check" 14 %}</div>
+                    <h4>Validation</h4>
+                    <p>{% if alerte.validee_par %}{{ alerte.validee_par|nom_affiche }} · {{ alerte.validee_le|date:"d/m H:i" }}{% else %}En attente{% endif %}</p>
+                </div>
+            </div>
+            {% if alerte.est_ouverte %}
+                {% if peut_valider %}
+                <form method="post" action="{% url 'alerte-valider' alerte.pk %}" style="display:flex;gap:8px;margin-top:22px;flex-wrap:wrap">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <label class="visually-hidden" for="id_commentaire">Commentaire</label>
+                    <input type="text" id="id_commentaire" name="commentaire" maxlength="1000" style="flex:1;min-width:220px" placeholder="Action menée (facultatif) – ex. porte de la chambre froide refermée">
+                    <button class="btn btn-validate" type="submit">{% icon "check" %} Valider l’alerte</button>
+                </form>
+                {% else %}<p class="small muted" style="margin-top:18px">Ton compte est en consultation seule : tu ne peux pas valider.</p>{% endif %}
+            {% elif alerte.commentaire %}
+                <p style="margin:20px 0 0"><b>Commentaire :</b> {{ alerte.commentaire }}</p>
+            {% endif %}
+        </section>
+
+        {% if alerte.type != "test" %}
+        <section class="panel chart-panel" style="margin-top:16px">
+            <div class="chart-head"><h3>{% if alerte.type == "hum_haute" or alerte.type == "hum_basse" %}Humidité{% else %}Température{% endif %} autour de l’alerte</h3><a class="small" href="{% url 'historique' %}?{{ query }}">Ouvrir dans l’historique →</a></div>
+            <div class="chart chart-sm" id="c-alerte" role="img" aria-label="Mesures autour de l’alerte"></div>
+        </section>
+        {% endif %}
+    </div>
+
+    <section class="panel">
+        <h2 style="margin-bottom:18px">Chronologie</h2>
+        <ol class="timeline">
+            {% for ev in evenements %}
+            <li class="t-{{ ev.type }}">
+                <span class="dot" aria-hidden="true"></span>
+                <time datetime="{{ ev.date|date:'c' }}">{{ ev.date|date:"d/m/Y H:i:s" }}</time> · <b>{{ ev.get_type_display }}</b>{% if ev.canal %} <span class="muted small">({{ ev.canal }})</span>{% endif %}
+                <p>{{ ev.message }}</p>
+            </li>
+            {% endfor %}
+        </ol>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if alerte.type != "test" %}
+<script src="{% static 'DHT/vendor/echarts.min.js' %}"></script>
+<script src="{% static 'DHT/vendor/echarts-langFR.js' %}"></script>
+<script src="{% static 'DHT/charts.js' %}"></script>
+<script>
+    var cible = { el: document.getElementById("c-alerte") };
+    ColdCharts.load("{% url 'api-historique' %}?{{ query|escapejs }}",
+        {% if alerte.type == "hum_haute" or alerte.type == "hum_basse" %}{ hum: cible }{% else %}{ temp: cible }{% endif %},
+        function (d) { if (!d.points.length) { cible.el.innerHTML = '<div class="chart-fallback">Aucune mesure autour de cette alerte.</div>'; } });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "DHT/base.html" %}
+{% load coldchain %}
+{% block title %}Mon profil{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Mon compte</p>
+        <h1>{{ user|nom_affiche }}</h1>
+        <p class="subtitle">Niveau d’alerte : <b>{{ profil.get_niveau_display|default:"consultation seule (jamais notifié)" }}</b>{% if user.email %} · {{ user.email }}{% endif %}</p>
+    </div>
+</header>
+
+<div class="grid grid-2">
+    <section class="panel">
+        <h2 style="margin-bottom:6px">Notifications Telegram</h2>
+        {% if profil.telegram_chat_id %}
+            <p><span class="status status-good">{% icon "check-circle" %}Lié</span> {% if profil.telegram_nom %}au compte <b>{{ profil.telegram_nom }}</b>{% endif %}</p>
+            <p class="small muted">Les alertes arrivent avec un bouton <b>✅ Valider l’alerte</b>. Commandes du bot : <span class="code">/etat</span> <span class="code">/alertes</span></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+                <form method="post" action="{% url 'profil-action' %}">{% csrf_token %}<input type="hidden" name="action" value="test"><button class="btn btn-primary" type="submit" {% if not telegram_ok %}disabled{% endif %}>{% icon "send" %} Envoyer un message test</button></form>
+                <form method="post" action="{% url 'profil-action' %}">{% csrf_token %}<input type="hidden" name="action" value="delier"><button class="btn btn-danger" type="submit">Délier</button></form>
+            </div>
+        {% else %}
+            <p><span class="status status-serious">{% icon "alert-circle" %}Non lié</span> {% if profil.niveau %}Tu ne recevras pas les alertes tant que Telegram n’est pas lié.{% endif %}</p>
+            {% if not telegram_ok %}
+                <p class="small muted">Le bot n’est pas encore configuré sur le serveur (variable <span class="code">TELEGRAM_BOT_TOKEN</span>).</p>
+            {% endif %}
+            <ol class="small" style="padding-left:18px;line-height:1.8">
+                {% if lien_telegram %}
+                <li>Clique sur <b>Lier mon Telegram</b> : l’application s’ouvre sur le bot.</li>
+                <li>Appuie sur <b>Démarrer</b>. C’est tout.</li>
+                {% else %}
+                <li>Ouvre le bot dans Telegram.</li>
+                <li>Envoie-lui : <span class="code">/start {{ profil.code_liaison }}</span></li>
+                {% endif %}
+            </ol>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                {% if lien_telegram %}<a class="btn btn-primary" href="{{ lien_telegram }}" target="_blank" rel="noopener">{% icon "send" %} Lier mon Telegram</a>{% endif %}
+                <form method="post" action="{% url 'profil-action' %}">{% csrf_token %}<input type="hidden" name="action" value="nouveau_code"><button class="btn" type="submit">Nouveau code</button></form>
+            </div>
+            <p class="small muted" style="margin-top:12px">Code personnel : <span class="code">{{ profil.code_liaison }}</span> — utilisable une seule fois, ne le partage pas.</p>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <h2 style="margin-bottom:6px">Email</h2>
+        <p class="small muted">Canal de secours en plus de Telegram{% if not user.email %} — ajoute d’abord une adresse email à ton compte (administration){% endif %}.</p>
+        <form method="post" action="{% url 'profil-action' %}" style="margin-top:14px">
+            {% csrf_token %}<input type="hidden" name="action" value="email">
+            <label class="checkbox"><input type="checkbox" name="notifier_email" {% if profil.notifier_email %}checked{% endif %} {% if not user.email %}disabled{% endif %}> Recevoir aussi les alertes par email</label>
+            <button class="btn" type="submit" style="margin-top:12px" {% if not user.email %}disabled{% endif %}>Enregistrer</button>
+        </form>
+        <h3 style="margin:26px 0 8px">Mon rôle</h3>
+        <p class="small muted" style="margin:0">{% if profil.niveau == 3 %}Tu es prévenu <b>en premier</b>. Si tu ne valides pas dans le délai, ton superviseur est alerté.{% elif profil.niveau == 2 %}Tu es prévenu quand un opérateur n’a pas validé dans le délai.{% elif profil.niveau == 1 %}Tu es le <b>dernier recours</b> : prévenu si personne d’autre n’a validé.{% else %}Tu peux consulter les données mais tu ne reçois pas d’alertes. Demande à l’administrateur de t’attribuer un niveau.{% endif %}</p>
+    </section>
+</div>
+{% endblock %}

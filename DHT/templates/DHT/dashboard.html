@@ -1,0 +1,157 @@
+{% extends "DHT/base.html" %}
+{% load static coldchain %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Surveillance · chaîne du froid</p>
+        <h1>Conditions <em>actuelles</em></h1>
+        <p class="subtitle">Plage autorisée : {{ cfg.temp_min|floatformat:1 }} à {{ cfg.temp_max|floatformat:1 }} °C · {{ cfg.hum_min|floatformat:0 }} à {{ cfg.hum_max|floatformat:0 }} % d’humidité.</p>
+    </div>
+    <div class="small muted" style="text-align:right">
+        <span class="tabular" style="font-family:var(--serif);font-size:26px;color:var(--forest)">{{ total_mesures }}</span><br>mesures enregistrées
+    </div>
+</header>
+
+{% with m=etat.mesure %}
+<section class="hero" aria-label="État actuel" data-live-url="{% url 'api-etat' %}" data-alertes="{{ etat.alertes_ids|join:',' }}">
+    <div class="hero-top">
+        <div class="hero-state" data-statut="{{ etat.statut }}" role="status">
+            <div class="hero-state-icon">
+                {% if etat.statut == "conforme" %}{% icon "check-circle" %}{% elif etat.statut == "hors_limites" %}{% icon "alert" %}{% else %}{% icon "offline" %}{% endif %}
+            </div>
+            <div>
+                <strong>{% if etat.statut == "conforme" %}Conforme{% elif etat.statut == "hors_limites" %}Hors limites{% elif etat.statut == "hors_ligne" %}Capteur hors ligne{% else %}Aucune donnée{% endif %}</strong>
+                <span>{% if etat.statut == "conforme" %}Toutes les valeurs sont dans les limites{% elif etat.statut == "hors_limites" %}Au moins une valeur dépasse un seuil{% elif etat.statut == "hors_ligne" %}Aucune mesure depuis plus de {{ cfg.delai_hors_ligne_minutes }} min — vérifier l’ESP8266{% else %}Le capteur n’a encore rien envoyé{% endif %}</span>
+            </div>
+        </div>
+        {% if m %}
+        <div class="hero-meta">
+            <span class="live-dot {% if etat.statut == 'hors_ligne' %}off{% endif %}" aria-hidden="true"></span>Dernière mesure <b><time data-relative data-last-time datetime="{{ derniere.date|date:'c' }}" title="{{ derniere.date|date:'d/m/Y H:i:s' }}">{{ derniere.date|date:"d/m/Y H:i" }}</time></b><br>
+            <span data-last-abs>{{ derniere.date|date:"d/m/Y H:i:s" }}</span> · actualisation auto toutes les 15 s
+        </div>
+        {% endif %}
+    </div>
+    {% if m %}
+    <div class="metrics">
+        {% echelle cfg.temp_min cfg.temp_max as et %}
+        <div class="metric {% if 'temp_haute' in etat.ecarts or 'temp_basse' in etat.ecarts %}is-out{% endif %}" data-metric="temp" data-min="{{ cfg.temp_min|stringformat:'s' }}" data-max="{{ cfg.temp_max|stringformat:'s' }}" data-scale-min="{{ et.min|stringformat:'s' }}" data-scale-max="{{ et.max|stringformat:'s' }}">
+            <span class="metric-label">Température <span class="metric-flag">{% icon "alert" 13 %} hors plage</span></span>
+            <strong class="metric-value"><span data-value style="all:unset">{{ derniere.temperature|floatformat:1 }}</span><span>°C</span></strong>
+            <div class="range" aria-hidden="true">
+                <div class="range-track">
+                    <div class="range-ok" style="left:{% position cfg.temp_min et.min et.max %}%;right:{% droite cfg.temp_max et.min et.max %}%"></div>
+                    <div class="range-marker" style="left:{% position derniere.temperature et.min et.max %}%"></div>
+                </div>
+                <div class="range-labels"><span>{{ et.min|floatformat:1 }}</span><span>plage {{ cfg.temp_min|floatformat:1 }} – {{ cfg.temp_max|floatformat:1 }} °C</span><span>{{ et.max|floatformat:1 }}</span></div>
+            </div>
+        </div>
+        {% echelle cfg.hum_min cfg.hum_max 0.35 as eh %}
+        <div class="metric {% if 'hum_haute' in etat.ecarts or 'hum_basse' in etat.ecarts %}is-out{% endif %}" data-metric="hum" data-min="{{ cfg.hum_min|stringformat:'s' }}" data-max="{{ cfg.hum_max|stringformat:'s' }}" data-scale-min="{{ eh.min|stringformat:'s' }}" data-scale-max="{{ eh.max|stringformat:'s' }}">
+            <span class="metric-label">Humidité <span class="metric-flag">{% icon "alert" 13 %} hors plage</span></span>
+            <strong class="metric-value"><span data-value style="all:unset">{{ derniere.humidity|floatformat:1 }}</span><span>%</span></strong>
+            <div class="range" aria-hidden="true">
+                <div class="range-track">
+                    <div class="range-ok" style="left:{% position cfg.hum_min eh.min eh.max %}%;right:{% droite cfg.hum_max eh.min eh.max %}%"></div>
+                    <div class="range-marker" style="left:{% position derniere.humidity eh.min eh.max %}%"></div>
+                </div>
+                <div class="range-labels"><span>{{ eh.min|floatformat:0 }}</span><span>plage {{ cfg.hum_min|floatformat:0 }} – {{ cfg.hum_max|floatformat:0 }} %</span><span>{{ eh.max|floatformat:0 }}</span></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endwith %}
+
+{% if alertes_ouvertes %}
+<section class="section" aria-labelledby="t-alertes">
+    <div class="section-head">
+        <div><p class="kicker">Action requise</p><h2 id="t-alertes">{{ alertes_ouvertes|length }} alerte{{ alertes_ouvertes|pluralize }} à valider</h2></div>
+        <p>Sans validation sous {{ cfg.delai_escalade_minutes|duree }}, l’alerte est transmise au niveau supérieur.</p>
+    </div>
+    {% for a in alertes_ouvertes %}{% include "DHT/_alerte_active.html" %}{% endfor %}
+</section>
+{% endif %}
+
+{% if stats and stats.nombre %}
+<section class="section" aria-labelledby="t-24h">
+    <div class="section-head">
+        <div><p class="kicker">Dernières 24 h de données</p><h2 id="t-24h">Synthèse</h2></div>
+        <p>Du {{ periode.debut|date:"d/m H:i" }} au {{ stats.derniere|date:"d/m H:i" }} · {{ stats.nombre }} mesures</p>
+    </div>
+    <div class="grid grid-4">
+        <div class="kpi">
+            <div class="kpi-label">Conformité</div>
+            <div class="kpi-value tabular">{{ stats.conformite|floatformat:1 }}<small>%</small></div>
+            <div class="meter {% if stats.conformite < 90 %}is-low{% elif stats.conformite < 99 %}is-mid{% endif %}" role="img" aria-label="{{ stats.conformite|floatformat:1 }} % des mesures dans les limites"><span style="width:{{ stats.conformite|floatformat:0 }}%"></span></div>
+            <div class="kpi-sub"><b>{{ stats.hors_limites }}</b> mesure{{ stats.hors_limites|pluralize }} hors limites · {{ stats.duree_hors_minutes|duree }}</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Température</div>
+            <div class="kpi-value tabular">{{ stats.temp_moy|floatformat:1 }}<small>°C moy.</small></div>
+            <div class="kpi-sub">min <b>{{ stats.temp_min|floatformat:1 }}</b> · max <b>{{ stats.temp_max|floatformat:1 }}</b> °C</div>
+            <div class="kpi-sub" title="Température cinétique moyenne (MKT) – indicateur des bonnes pratiques de distribution">TCM <b>{{ stats.temp_tcm|floatformat:1 }} °C</b></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Humidité</div>
+            <div class="kpi-value tabular">{{ stats.hum_moy|floatformat:0 }}<small>% moy.</small></div>
+            <div class="kpi-sub">min <b>{{ stats.hum_min|floatformat:0 }}</b> · max <b>{{ stats.hum_max|floatformat:0 }}</b> %</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Alertes</div>
+            <div class="kpi-value tabular">{{ stats.alertes }}</div>
+            <div class="kpi-sub">{% if stats.alertes_ouvertes %}<b>{{ stats.alertes_ouvertes }}</b> encore à valider{% else %}aucune en attente sur la période{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:16px">
+        <div class="panel chart-panel">
+            <div class="chart-head"><h3>Température</h3><div class="legend-inline"><span><i class="sw" style="background:var(--series-temp)"></i>°C</span><span><i class="sw sw-band" style="background:rgba(10,172,35,.14)"></i>plage autorisée</span></div></div>
+            <div class="chart chart-sm" id="c-temp" role="img" aria-label="Température sur les dernières 24 h de données"></div>
+        </div>
+        <div class="panel chart-panel">
+            <div class="chart-head"><h3>Humidité</h3><div class="legend-inline"><span><i class="sw" style="background:var(--series-hum)"></i>%</span><span><i class="sw sw-band" style="background:rgba(10,172,35,.14)"></i>plage autorisée</span></div></div>
+            <div class="chart chart-sm" id="c-hum" role="img" aria-label="Humidité sur les dernières 24 h de données"></div>
+        </div>
+    </div>
+    <div class="chart-tools"><a class="btn" href="{% url 'historique' %}?{{ periode.query }}">Explorer l’historique {% icon "chevron" %}</a></div>
+</section>
+{% elif not derniere %}
+<div class="empty section"><strong>Aucune mesure pour l’instant</strong>Branche l’ESP8266 : il envoie ses relevés sur <span class="code">POST /post/</span>.</div>
+{% endif %}
+
+{% if dernieres_alertes %}
+<section class="section" aria-labelledby="t-recentes">
+    <div class="section-head"><h2 id="t-recentes">Alertes récentes</h2><a class="small" href="{% url 'alertes' %}">Tout l’historique des alertes →</a></div>
+    <div class="panel panel-flush table-wrap">
+        <table class="data">
+            <thead><tr><th>Alerte</th><th>Début</th><th>Statut</th><th>Validée par</th></tr></thead>
+            <tbody>
+            {% for a in dernieres_alertes %}
+                <tr>
+                    <td><a class="row-link" href="{% url 'alerte-detail' a.pk %}">#{{ a.pk }} {{ a.get_type_display }}</a></td>
+                    <td class="tabular">{{ a.cree_le|date:"d/m/Y H:i" }}</td>
+                    <td>{% statut_alerte a %}</td>
+                    <td>{{ a.validee_par|nom_affiche }}{% if a.validee_le %} <span class="muted small">· {{ a.validee_le|date:"d/m H:i" }}</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if stats and stats.nombre %}
+<script src="{% static 'DHT/vendor/echarts.min.js' %}"></script>
+<script src="{% static 'DHT/vendor/echarts-langFR.js' %}"></script>
+<script src="{% static 'DHT/charts.js' %}"></script>
+<script>
+    ColdCharts.load("{% url 'api-historique' %}?{{ periode.query|escapejs }}", {
+        temp: { el: document.getElementById("c-temp"), group: "dash" },
+        hum: { el: document.getElementById("c-hum"), group: "dash" }
+    });
+</script>
+{% endif %}
+{% endblock %}

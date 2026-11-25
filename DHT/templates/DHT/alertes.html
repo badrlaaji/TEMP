@@ -1,0 +1,57 @@
+{% extends "DHT/base.html" %}
+{% load coldchain %}
+{% block title %}Alertes{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Registre des alertes</p>
+        <h1>Alertes <em>&amp; validations</em></h1>
+        <p class="subtitle">Chaque alerte est tracée : qui a été prévenu, quand, et qui l’a validée.</p>
+    </div>
+</header>
+
+<form class="filters" method="get">
+    <div class="segmented" role="group" aria-label="Statut">
+        <a href="?{% query_avec statut='' page='' %}" {% if not statut %}aria-current="true"{% endif %}>Toutes</a>
+        <a href="?{% query_avec statut='ouverte' page='' %}" {% if statut == "ouverte" %}aria-current="true"{% endif %}>À valider ({{ nb_ouvertes }})</a>
+        <a href="?{% query_avec statut='validee' page='' %}" {% if statut == "validee" %}aria-current="true"{% endif %}>Validées</a>
+    </div>
+    <label for="f-type" class="visually-hidden">Type</label>
+    <select id="f-type" name="type" onchange="this.form.submit()">
+        <option value="">Tous les types</option>
+        {% for code, libelle in types %}<option value="{{ code }}" {% if type == code %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+    </select>
+    {% if statut %}<input type="hidden" name="statut" value="{{ statut }}">{% endif %}
+    <noscript><button class="btn" type="submit">Filtrer</button></noscript>
+</form>
+
+<div class="panel panel-flush table-wrap section" style="margin-top:16px">
+    <table class="data">
+        <thead><tr><th>Alerte</th><th>Début</th><th class="num">Valeur / pire</th><th>Niveau atteint</th><th>Statut</th><th>Validée par</th><th class="num">Délai</th></tr></thead>
+        <tbody>
+        {% for a in page %}
+            <tr>
+                <td><a class="row-link" href="{% url 'alerte-detail' a.pk %}">#{{ a.pk }} {{ a.get_type_display }}</a></td>
+                <td class="tabular">{{ a.cree_le|date:"d/m/Y H:i" }}</td>
+                <td class="num">{% if a.valeur is not None %}{{ a.valeur|floatformat:1 }}{% if a.valeur_extreme != a.valeur %} / {{ a.valeur_extreme|floatformat:1 }}{% endif %} {{ a.unite }}{% else %}–{% endif %}</td>
+                <td>{{ a.get_niveau_actuel_display|default:"–" }}</td>
+                <td>{% statut_alerte a %}</td>
+                <td>{{ a.validee_par|nom_affiche }}</td>
+                <td class="num">{% if a.delai_validation %}{{ a.delai_validation|duree }}{% else %}–{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="7" style="padding:36px;text-align:center" class="muted">Aucune alerte pour ce filtre.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if page.paginator.num_pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+        <div class="pages">
+            {% if page.has_previous %}<a class="btn" href="?{% query_avec page=page.previous_page_number %}">‹ Précédente</a>{% endif %}
+            {% if page.has_next %}<a class="btn" href="?{% query_avec page=page.next_page_number %}">Suivante ›</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

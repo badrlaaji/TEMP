@@ -1,0 +1,38 @@
+{% load coldchain %}
+<article class="alert-card {% if a.retour_normale_le %}is-serious{% endif %}">
+    <div class="stripe" aria-hidden="true"></div>
+    <div class="alert-body">
+        <div class="alert-title">
+            <h3><a class="row-link" href="{% url 'alerte-detail' a.pk %}" style="color:inherit;text-decoration:none">#{{ a.pk }} · {{ a.get_type_display }}</a></h3>
+            {% statut_alerte a %}
+        </div>
+        <p class="alert-desc">
+            {% if a.type == "hors_ligne" %}Aucune mesure reçue depuis {{ a.valeur|floatformat:0 }} min au déclenchement.
+            {% elif a.type == "test" %}Alerte de test déclenchée manuellement.
+            {% else %}Valeur relevée <b>{{ a.valeur|floatformat:1 }} {{ a.unite }}</b> pour un seuil de {{ a.seuil|floatformat:1 }} {{ a.unite }}{% if a.valeur_extreme != a.valeur %} · pire valeur <b>{{ a.valeur_extreme|floatformat:1 }} {{ a.unite }}</b>{% endif %}.{% endif %}
+        </p>
+        <div class="alert-facts">
+            <span>Début <b><time data-relative datetime="{{ a.cree_le|date:'c' }}" title="{{ a.cree_le|date:'d/m/Y H:i' }}">{{ a.cree_le|date:"d/m H:i" }}</time></b></span>
+            <span>Prévenu : <b>{{ a.get_niveau_actuel_display|default:"personne" }}</b>{% if a.notifies %} ({% for u in a.notifies %}{{ u|nom_affiche }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}</span>
+            {% if a.escalade_le %}
+                <span class="escalation">{% icon "arrow-up" %} Escalade vers <b>{{ a.escalade_niveau_nom }}</b>&nbsp;<b data-countdown="{{ a.escalade_le|date:'c' }}">à {{ a.escalade_le|date:"H:i" }}</b></span>
+            {% elif a.niveau_actuel == 1 %}
+                <span>Niveau maximal atteint (administrateur)</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="alert-actions">
+        {% if profil.peut_valider or user.is_superuser %}
+        <form method="post" action="{% url 'alerte-valider' a.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label class="visually-hidden" for="c{{ a.pk }}">Commentaire</label>
+            <input type="text" id="c{{ a.pk }}" name="commentaire" maxlength="1000" placeholder="Action menée (facultatif)">
+            <button class="btn btn-validate" type="submit">{% icon "check" %} Valider</button>
+        </form>
+        {% else %}
+        <p class="small muted" style="margin:0">Consultation seule : seuls les membres de la hiérarchie peuvent valider.</p>
+        {% endif %}
+        <a class="small" href="{% url 'alerte-detail' a.pk %}">Voir le détail et la chronologie →</a>
+    </div>
+</article>

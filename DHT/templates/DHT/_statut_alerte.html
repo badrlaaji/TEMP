@@ -1,0 +1,1 @@
+{% load coldchain %}{% if a.statut == "validee" %}<span class="status status-good">{% icon "check-circle" %}Validée</span>{% elif a.retour_normale_le %}<span class="status status-serious">{% icon "clock" %}À valider · revenue à la normale</span>{% else %}<span class="status status-critical">{% icon "alert" %}En cours · à valider</span>{% endif %}

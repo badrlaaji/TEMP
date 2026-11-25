@@ -1,0 +1,159 @@
+{% extends "DHT/base.html" %}
+{% load static coldchain %}
+{% block title %}Historique{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Historique des mesures</p>
+        <h1>Explorer <em>les données</em></h1>
+        <p class="subtitle">Choisis une période, zoome dans les graphes, puis exporte ou imprime le rapport.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn" href="{% url 'export-csv' %}?{{ periode.query }}">{% icon "download" %} Exporter CSV</a>
+        <a class="btn btn-primary" href="{% url 'rapport' %}?{{ periode.query }}" target="_blank" rel="noopener">{% icon "printer" %} Rapport PDF</a>
+    </div>
+</header>
+
+<form class="filters" method="get" action="{% url 'historique' %}" aria-label="Choix de la période">
+    <div class="segmented" role="group" aria-label="Périodes rapides">
+        {% for code, libelle, _ in periodes %}
+            <a href="?periode={{ code }}{% if periode.ancre == 'derniere' %}&ancre=derniere{% endif %}{% if filtre %}&filtre={{ filtre }}{% endif %}" {% if periode.code == code %}aria-current="true"{% endif %}>{{ libelle }}</a>
+        {% endfor %}
+        <a href="?periode=tout{% if filtre %}&filtre={{ filtre }}{% endif %}" {% if periode.code == "tout" %}aria-current="true"{% endif %}>Tout</a>
+    </div>
+    <div class="custom-range">
+        <label for="f-debut">Du</label>
+        <input type="datetime-local" id="f-debut" name="debut" value="{{ periode.debut|date:'Y-m-d\TH:i' }}">
+        <label for="f-fin">au</label>
+        <input type="datetime-local" id="f-fin" name="fin" value="{{ periode.fin|date:'Y-m-d\TH:i' }}">
+        {% if filtre %}<input type="hidden" name="filtre" value="{{ filtre }}">{% endif %}
+        <button class="btn" type="submit">Appliquer</button>
+    </div>
+</form>
+<p class="period-summary">
+    {% if periode.code != "perso" and periode.code != "tout" %}{% if periode.ancre == "derniere" %}{{ periode.libelle|capfirst }} précédant la dernière mesure{% else %}Fenêtre glissante de {{ periode.libelle }}{% endif %} · {% endif %}
+    Du <b>{{ periode.debut|date:"l d/m/Y H:i" }}</b> au <b>{{ periode.fin|date:"l d/m/Y H:i" }}</b> · <b>{{ stats.nombre }}</b> mesure{{ stats.nombre|pluralize }}<span id="pas-libelle"></span>
+</p>
+
+{% if not stats.nombre %}
+<div class="empty section">
+    <strong>Aucune mesure sur cette période</strong>
+    {% if derniere_date %}La dernière mesure reçue date du {{ derniere_date|date:"d/m/Y à H:i" }}.<br>
+        <a class="btn" href="?periode={% if periode.code in 'tout,perso' %}24h{% else %}{{ periode.code }}{% endif %}&ancre=derniere">Afficher la période précédant la dernière mesure</a>
+    {% else %}Le capteur n’a encore envoyé aucune donnée.{% endif %}
+</div>
+{% else %}
+
+<section class="section" aria-label="Indicateurs de la période" style="margin-top:20px">
+    <div class="grid grid-4">
+        <div class="kpi">
+            <div class="kpi-label">Conformité</div>
+            <div class="kpi-value tabular">{{ stats.conformite|floatformat:1 }}<small>%</small></div>
+            <div class="meter {% if stats.conformite < 90 %}is-low{% elif stats.conformite < 99 %}is-mid{% endif %}"><span style="width:{{ stats.conformite|floatformat:0 }}%"></span></div>
+            <div class="kpi-sub">T° {{ stats.conformite_temp|floatformat:1 }} % · HR {{ stats.conformite_hum|floatformat:1 }} %</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Température</div>
+            <div class="kpi-value tabular">{{ stats.temp_moy|floatformat:1 }}<small>°C moy.</small></div>
+            <div class="kpi-sub">min <b>{{ stats.temp_min|floatformat:1 }}</b> · max <b>{{ stats.temp_max|floatformat:1 }}</b> · TCM <b>{{ stats.temp_tcm|floatformat:1 }}</b></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Humidité</div>
+            <div class="kpi-value tabular">{{ stats.hum_moy|floatformat:0 }}<small>% moy.</small></div>
+            <div class="kpi-sub">min <b>{{ stats.hum_min|floatformat:0 }}</b> · max <b>{{ stats.hum_max|floatformat:0 }}</b> %</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Hors limites</div>
+            <div class="kpi-value tabular">{{ stats.duree_hors_minutes|duree }}</div>
+            <div class="kpi-sub"><b>{{ stats.hors_limites }}</b> mesures · <b>{{ stats.alertes }}</b> alerte{{ stats.alertes|pluralize }}</div>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-label="Graphes" style="margin-top:16px">
+    <div class="panel chart-panel">
+        <div class="chart-head">
+            <h3>Température</h3>
+            <div class="legend-inline">
+                <span><i class="sw" style="background:var(--series-temp)"></i>mesure (°C)</span>
+                <span id="lg-env" hidden><i class="sw sw-band" style="background:rgba(37,125,224,.18)"></i>min–max de l’intervalle</span>
+                <span><i class="sw sw-band" style="background:rgba(10,172,35,.14)"></i>plage autorisée</span>
+                <span><i class="sw sw-band" style="background:rgba(220,60,61,.16)"></i>période d’alerte (cliquable)</span>
+            </div>
+        </div>
+        <div class="chart" id="c-temp" role="img" aria-label="Évolution de la température sur la période"></div>
+    </div>
+    <div class="panel chart-panel" style="margin-top:16px">
+        <div class="chart-head">
+            <h3>Humidité</h3>
+            <div class="legend-inline">
+                <span><i class="sw" style="background:var(--series-hum)"></i>mesure (%)</span>
+                <span><i class="sw sw-band" style="background:rgba(10,172,35,.14)"></i>plage autorisée</span>
+            </div>
+        </div>
+        <div class="chart" id="c-hum" style="height:340px" role="img" aria-label="Évolution de l’humidité sur la période"></div>
+    </div>
+    <div class="chart-tools">
+        <span class="small muted" style="margin-right:auto;align-self:center">Glisser pour se déplacer · Ctrl + molette ou la barre du bas pour zoomer · les deux graphes restent synchronisés</span>
+        <button class="btn btn-ghost" type="button" onclick="ColdCharts.resetZoom()">{% icon "reset" %} Réinitialiser le zoom</button>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="t-table">
+    <div class="section-head">
+        <h2 id="t-table">Mesures détaillées</h2>
+        <p>Les plus récentes en premier · {{ page.paginator.count }} ligne{{ page.paginator.count|pluralize }}</p>
+    </div>
+    <div class="panel panel-flush">
+        <nav class="tabs" aria-label="Filtre du tableau">
+            <a href="?{% query_avec filtre='' page='' %}" {% if not filtre %}aria-current="true"{% endif %}>Toutes</a>
+            <a href="?{% query_avec filtre='hors' page='' %}" {% if filtre == "hors" %}aria-current="true"{% endif %}>Hors limites seulement ({{ stats.hors_limites }})</a>
+        </nav>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>Date</th><th>Heure</th><th class="num">Température</th><th class="num">Humidité</th><th>Statut</th></tr></thead>
+                <tbody>
+                {% for m in page %}
+                    <tr>
+                        <td class="tabular">{{ m.date|date:"D d/m/Y" }}</td>
+                        <td class="tabular">{{ m.date|date:"H:i:s" }}</td>
+                        <td class="num {% if 'temp_haute' in m.ecarts or 'temp_basse' in m.ecarts %}out{% endif %}">{{ m.temperature|floatformat:1 }} °C</td>
+                        <td class="num {% if 'hum_haute' in m.ecarts or 'hum_basse' in m.ecarts %}out{% endif %}">{{ m.humidity|floatformat:1 }} %</td>
+                        <td>{% if m.ecarts %}<span class="status status-critical">{% icon "alert" %}{% if 'temp_haute' in m.ecarts %}T° haute{% elif 'temp_basse' in m.ecarts %}T° basse{% endif %}{% if m.ecarts|length > 1 %} · {% endif %}{% if 'hum_haute' in m.ecarts %}HR haute{% elif 'hum_basse' in m.ecarts %}HR basse{% endif %}</span>{% else %}<span class="status status-good">{% icon "check" %}Conforme</span>{% endif %}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="muted" style="text-align:center;padding:30px">Aucune mesure hors limites sur cette période 👍</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page.paginator.num_pages > 1 %}
+        <div class="pagination">
+            <span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+            <div class="pages">
+                {% if page.has_previous %}<a class="btn" href="?{% query_avec page=1 %}">« Plus récentes</a><a class="btn" href="?{% query_avec page=page.previous_page_number %}">‹ Précédente</a>{% endif %}
+                {% if page.has_next %}<a class="btn" href="?{% query_avec page=page.next_page_number %}">Suivante ›</a><a class="btn" href="?{% query_avec page=page.paginator.num_pages %}">Plus anciennes »</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if stats.nombre %}
+<script src="{% static 'DHT/vendor/echarts.min.js' %}"></script>
+<script src="{% static 'DHT/vendor/echarts-langFR.js' %}"></script>
+<script src="{% static 'DHT/charts.js' %}"></script>
+<script>
+    ColdCharts.load("{% url 'api-historique' %}?{{ periode.query|escapejs }}", {
+        temp: { el: document.getElementById("c-temp"), group: "hist" },
+        hum: { el: document.getElementById("c-hum"), group: "hist", slider: true }
+    }, function (data) {
+        document.getElementById("pas-libelle").textContent = " · graphes : " + data.pas_libelle;
+        document.getElementById("lg-env").hidden = !data.pas_secondes;
+    });
+</script>
+{% endif %}
+{% endblock %}

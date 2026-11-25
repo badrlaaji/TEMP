@@ -1,0 +1,38 @@
+{% load static coldchain %}<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Tableau de bord{% endblock %} · Cold Chain</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'DHT/app.css' %}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="shell-bar">
+        <a class="brand" href="{% url 'dht-home' %}">
+            <span class="brand-mark" aria-hidden="true">C</span>
+            <span class="brand-name">COLD CHAIN<small>SURVEILLANCE DHT11</small></span>
+        </a>
+        <nav class="nav" aria-label="Navigation principale">
+            <a href="{% url 'dht-home' %}" {% if nav == "dashboard" %}aria-current="page"{% endif %}>Tableau de bord</a>
+            <a href="{% url 'historique' %}" {% if nav == "historique" %}aria-current="page"{% endif %}>Historique</a>
+            <a href="{% url 'alertes' %}" {% if nav == "alertes" %}aria-current="page"{% endif %}>Alertes{% if nb_alertes_ouvertes %} <span class="nav-badge" aria-label="{{ nb_alertes_ouvertes }} à valider">{{ nb_alertes_ouvertes }}</span>{% endif %}</a>
+            <a href="{% url 'parametres' %}" {% if nav == "parametres" %}aria-current="page"{% endif %}>Paramètres</a>
+        </nav>
+        <div class="user-menu">
+            <a href="{% url 'profil' %}" {% if nav == "profil" %}aria-current="page"{% endif %}>{% icon "user" 14 %} <span class="user-name">{{ user|nom_affiche }}</span></a>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button" type="submit">Déconnexion</button></form>
+        </div>
+    </header>
+    <main>
+        {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+        {% block content %}{% endblock %}
+        <p class="footer-note">Heure locale : {% now "d/m/Y H:i" %} (Africa/Casablanca)</p>
+    </main>
+    <script src="{% static 'DHT/app.js' %}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

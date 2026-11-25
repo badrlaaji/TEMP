@@ -1,0 +1,95 @@
+{% extends "DHT/base.html" %}
+{% load coldchain %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Configuration</p>
+        <h1>Seuils <em>&amp; hiérarchie</em></h1>
+        <p class="subtitle">{% if profil.peut_configurer %}Les changements s’appliquent dès la prochaine mesure.{% else %}Lecture seule : seul l’administrateur peut modifier ces réglages.{% endif %}</p>
+    </div>
+</header>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<ul class="messages"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
+    <fieldset {% if not profil.peut_configurer %}disabled{% endif %} style="border:0;margin:0;padding:0">
+    <div class="grid grid-3">
+        <section class="panel">
+            <h3 style="margin-bottom:16px">Température</h3>
+            <div class="form-grid">
+                {% for f in form %}{% if f.name == "temp_min" or f.name == "temp_max" %}
+                <div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+                {% endif %}{% endfor %}
+            </div>
+        </section>
+        <section class="panel">
+            <h3 style="margin-bottom:16px">Humidité</h3>
+            <div class="form-grid">
+                {% for f in form %}{% if f.name == "hum_min" or f.name == "hum_max" %}
+                <div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+                {% endif %}{% endfor %}
+            </div>
+        </section>
+        <section class="panel">
+            <h3 style="margin-bottom:16px">Déclenchement &amp; escalade</h3>
+            <div class="form-grid">
+                {% for f in form %}{% if f.name == "confirmations" or f.name == "delai_escalade_minutes" %}
+                <div class="field full"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<span class="help">{{ f.help_text }}</span>{% for e in f.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+                {% endif %}{% endfor %}
+            </div>
+        </section>
+    </div>
+    <section class="panel" style="margin-top:16px">
+        <h3 style="margin-bottom:14px">Capteur silencieux</h3>
+        <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+            <label class="checkbox">{{ form.surveiller_hors_ligne }} {{ form.surveiller_hors_ligne.label }}</label>
+            <div class="field"><label for="{{ form.delai_hors_ligne_minutes.id_for_label }}">{{ form.delai_hors_ligne_minutes.label }}</label>{{ form.delai_hors_ligne_minutes }}</div>
+        </div>
+    </section>
+    {% if profil.peut_configurer %}<div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">Enregistrer les paramètres</button></div>{% endif %}
+    </fieldset>
+</form>
+
+<section class="section" aria-labelledby="t-hier">
+    <div class="section-head">
+        <div><p class="kicker">Ordre de notification</p><h2 id="t-hier">Hiérarchie d’alerte</h2></div>
+        <p>Une alerte part des opérateurs. Sans validation sous {{ cfg.delai_escalade_minutes|duree }}, elle monte au niveau suivant.{% if user.is_staff %} <a href="{% url 'admin:auth_user_changelist' %}">Gérer les utilisateurs et leur niveau →</a>{% endif %}</p>
+    </div>
+    <div class="grid grid-3">
+        {% for h in hierarchie %}
+        <div class="panel level-card">
+            <h3><span class="level-num">{{ forloop.counter }}</span>{{ h.nom }}</h3>
+            <p class="small muted" style="margin:6px 0 10px">{% if forloop.first %}Prévenu en premier{% elif forloop.last %}Prévenu en dernier recours{% else %}Prévenu après {{ cfg.delai_escalade_minutes|duree }} sans validation{% endif %}</p>
+            {% for u in h.membres %}
+                <div class="member">
+                    <span class="member-name"><span class="avatar">{{ u|initiales }}</span><span>{{ u|nom_affiche }}</span></span>
+                    {% if u.profil.telegram_chat_id %}<span class="status status-good">{% icon "check" %}Telegram</span>{% else %}<span class="status status-serious">{% icon "alert-circle" %}Non lié</span>{% endif %}
+                </div>
+            {% empty %}
+                <p class="small muted">Personne à ce niveau : il sera sauté.</p>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% if consultation %}<p class="small muted" style="margin-top:10px">Consultation seule (jamais notifiés) : {% for u in consultation %}{{ u|nom_affiche }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+</section>
+
+<section class="section grid grid-2">
+    <div class="panel">
+        <h3 style="margin-bottom:8px">État de l’installation</h3>
+        <ul class="check-list">
+            <li><span>Bot Telegram (TELEGRAM_BOT_TOKEN)</span>{% if telegram_ok %}<span class="status status-good">{% icon "check" %}Configuré</span>{% else %}<span class="status status-serious">{% icon "alert-circle" %}À configurer</span>{% endif %}</li>
+            <li><span>Clé API du capteur (DHT_API_KEY)</span>{% if api_key_ok %}<span class="status status-good">{% icon "check" %}Active</span>{% else %}<span class="status status-serious">{% icon "alert-circle" %}Absente : /post/ est ouvert</span>{% endif %}</li>
+            <li><span>Tâche de fond</span><span class="small muted"><span class="code">python manage.py coldchain_worker</span></span></li>
+        </ul>
+    </div>
+    <div class="panel">
+        <h3 style="margin-bottom:8px">Tester la chaîne d’alerte</h3>
+        <p class="small muted" style="margin:0 0 14px">Crée une alerte de test envoyée au premier niveau, puis escaladée comme une vraie. Astuce démo : mets temporairement le délai d’escalade à 2 min.</p>
+        {% if profil.peut_configurer %}
+        <form method="post" action="{% url 'alerte-test' %}">{% csrf_token %}<button class="btn" type="submit">{% icon "bell" %} Déclencher une alerte de test</button></form>
+        {% else %}<p class="small muted">Réservé à l’administrateur.</p>{% endif %}
+    </div>
+</section>
+{% endblock %}

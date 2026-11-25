@@ -1,0 +1,30 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion · Cold Chain</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'DHT/app.css' %}">
+</head>
+<body>
+<div class="login-wrap">
+    <div class="login-card">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">C</span>
+            <span class="brand-name">COLD CHAIN<small>SURVEILLANCE DHT11</small></span>
+        </div>
+        <h1 style="font-size:30px;margin-bottom:6px">Connexion</h1>
+        <p class="muted" style="margin:0 0 22px">Accès réservé à l’équipe de surveillance.</p>
+        {% if form.errors %}<ul class="messages"><li class="error">Identifiant ou mot de passe incorrect.</li></ul>{% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="field"><label for="id_username">Identifiant</label><input type="text" name="username" id="id_username" autocomplete="username" autofocus required></div>
+            <div class="field"><label for="id_password">Mot de passe</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <button class="btn btn-primary" type="submit" style="margin-top:6px">Se connecter</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

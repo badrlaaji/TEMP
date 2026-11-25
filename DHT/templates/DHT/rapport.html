@@ -1,0 +1,90 @@
+{% load static coldchain %}<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rapport chaîne du froid {{ periode.debut|date:"d-m-Y" }} au {{ periode.fin|date:"d-m-Y" }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'DHT/app.css' %}">
+    <style>
+        body { background: #fff; }
+        main { width: min(100% - 48px, 900px); padding-top: 32px; }
+        .r-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 18px; border-bottom: 2px solid var(--forest); }
+        .r-head .brand { color: var(--ink); }
+        .r-head .brand-name small { color: var(--muted); }
+        .r-meta { font-size: 12px; color: var(--muted); text-align: right; }
+        .r-meta b { color: var(--ink); }
+        .kpi { padding: 12px 14px; }
+        .kpi-value { font-size: 24px; }
+        .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; font-size: 12px; color: var(--muted); }
+        .sign div { padding-top: 46px; border-top: 1px solid var(--line-strong); }
+        table.data td, table.data th { padding: 7px 10px; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="no-print" style="display:flex;justify-content:space-between;gap:10px;margin-bottom:22px">
+        <a class="btn" href="{% url 'historique' %}?{{ periode.query }}">← Retour à l’historique</a>
+        <button class="btn btn-primary" type="button" onclick="window.print()">{% icon "printer" %} Imprimer / enregistrer en PDF</button>
+    </div>
+
+    <div class="r-head">
+        <div>
+            <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><span class="brand-name">COLD CHAIN<small>RAPPORT DE SURVEILLANCE</small></span></div>
+            <h1 style="font-size:30px;margin-top:16px">Rapport de température et d’humidité</h1>
+            <p class="subtitle" style="margin-top:6px">Du <b>{{ periode.debut|date:"d/m/Y H:i" }}</b> au <b>{{ periode.fin|date:"d/m/Y H:i" }}</b></p>
+        </div>
+        <div class="r-meta">Généré le <b>{{ genere_le|date:"d/m/Y à H:i" }}</b><br>par <b>{{ auteur|nom_affiche }}</b><br>Fuseau : Africa/Casablanca</div>
+    </div>
+
+    <h2 style="font-size:18px;margin:24px 0 10px">Critères d’acceptation</h2>
+    <p class="small" style="margin:0">Température entre <b>{{ cfg.temp_min|floatformat:1 }}</b> et <b>{{ cfg.temp_max|floatformat:1 }} °C</b> · humidité entre <b>{{ cfg.hum_min|floatformat:0 }}</b> et <b>{{ cfg.hum_max|floatformat:0 }} %</b> · alerte après {{ cfg.confirmations }} mesure{{ cfg.confirmations|pluralize }} consécutive{{ cfg.confirmations|pluralize }} hors limites · escalade après {{ cfg.delai_escalade_minutes|duree }}.</p>
+
+    {% if stats.nombre %}
+    <h2 style="font-size:18px;margin:24px 0 10px">Synthèse</h2>
+    <div class="grid grid-4">
+        <div class="kpi"><div class="kpi-label">Mesures</div><div class="kpi-value tabular">{{ stats.nombre }}</div><div class="kpi-sub">{{ stats.premiere|date:"d/m H:i" }} → {{ stats.derniere|date:"d/m H:i" }}</div></div>
+        <div class="kpi"><div class="kpi-label">Conformité</div><div class="kpi-value tabular">{{ stats.conformite|floatformat:1 }}<small>%</small></div><div class="kpi-sub">{{ stats.hors_limites }} hors limites · {{ stats.duree_hors_minutes|duree }}</div></div>
+        <div class="kpi"><div class="kpi-label">Température</div><div class="kpi-value tabular">{{ stats.temp_moy|floatformat:1 }}<small>°C</small></div><div class="kpi-sub">{{ stats.temp_min|floatformat:1 }} – {{ stats.temp_max|floatformat:1 }} · TCM {{ stats.temp_tcm|floatformat:1 }}</div></div>
+        <div class="kpi"><div class="kpi-label">Humidité</div><div class="kpi-value tabular">{{ stats.hum_moy|floatformat:0 }}<small>%</small></div><div class="kpi-sub">{{ stats.hum_min|floatformat:0 }} – {{ stats.hum_max|floatformat:0 }} %</div></div>
+    </div>
+
+    <div class="panel chart-panel" style="margin-top:16px"><div class="chart-head"><h3>Température (°C)</h3></div><div class="chart" id="c-temp" style="height:240px"></div></div>
+    <div class="panel chart-panel" style="margin-top:12px"><div class="chart-head"><h3>Humidité (%)</h3></div><div class="chart" id="c-hum" style="height:240px"></div></div>
+    {% else %}
+    <div class="empty section"><strong>Aucune mesure sur cette période</strong></div>
+    {% endif %}
+
+    <h2 style="font-size:18px;margin:26px 0 10px">Alertes de la période ({{ alertes|length }})</h2>
+    {% if alertes %}
+    <table class="data" style="border:1px solid var(--line)">
+        <thead><tr><th>#</th><th>Type</th><th>Début</th><th class="num">Pire valeur</th><th>Retour normale</th><th>Validée par</th><th>Commentaire</th></tr></thead>
+        <tbody>
+        {% for a in alertes %}
+            <tr>
+                <td>{{ a.pk }}</td><td>{{ a.get_type_display }}</td><td class="tabular">{{ a.cree_le|date:"d/m H:i" }}</td>
+                <td class="num">{% if a.valeur_extreme is not None %}{{ a.valeur_extreme|floatformat:1 }} {{ a.unite }}{% else %}–{% endif %}</td>
+                <td class="tabular">{{ a.retour_normale_le|date:"d/m H:i"|default:"–" }}</td>
+                <td>{% if a.validee_par %}{{ a.validee_par|nom_affiche }} · {{ a.validee_le|date:"d/m H:i" }}{% else %}<b style="color:var(--critical-ink)">Non validée</b>{% endif %}</td>
+                <td>{{ a.commentaire|default:"–" }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}<p class="small muted">Aucune alerte sur la période.</p>{% endif %}
+
+    <div class="sign"><div>Contrôlé par (nom, date, signature)</div><div>Responsable qualité (nom, date, signature)</div></div>
+</main>
+{% if stats.nombre %}
+<script src="{% static 'DHT/vendor/echarts.min.js' %}"></script>
+<script src="{% static 'DHT/vendor/echarts-langFR.js' %}"></script>
+<script src="{% static 'DHT/charts.js' %}"></script>
+<script>
+    ColdCharts.load("{% url 'api-historique' %}?{{ periode.query|escapejs }}", {
+        temp: { el: document.getElementById("c-temp"), svg: true },
+        hum: { el: document.getElementById("c-hum"), svg: true }
+    });
+</script>
+{% endif %}
+</body>
+</html>
