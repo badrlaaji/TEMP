@@ -1,0 +1,108 @@
+# Déployer Cold Chain sur PythonAnywhere
+
+Remplacer `VOTRE_USER` par ton nom d'utilisateur PythonAnywhere.
+
+## 0. Limites à connaître (d'après l'aide PythonAnywhere)
+
+- **Compte gratuit** : pas de tâche « Always-on ». Le worker (`coldchain_worker`) ne peut donc pas tourner en continu.
+  Les tâches planifiées gratuites existent seulement pour les comptes créés avant le 15/01/2026, une fois par jour.
+- **Compte payant** : une Always-on task fait tourner le worker (escalades toutes les 2 h, capteur hors ligne, bot Telegram).
+- Sans worker, le site et la réception des mesures fonctionnent. Les escalades sont alors évaluées seulement quand une mesure arrive
+  (`/post/` appelle déjà `traiter_escalades`), mais « capteur hors ligne » et les boutons Telegram ne marchent pas.
+- À vérifier sur ton compte : l'accès sortant vers `api.telegram.org` (liste d'autorisation du plan gratuit).
+
+## 1. Code et environnement (console Bash PythonAnywhere)
+
+```bash
+git clone https://github.com/badrlaaji/TEMP.git coldchain
+cd coldchain
+python3.12 -m venv ~/.virtualenvs/coldchain
+source ~/.virtualenvs/coldchain/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+nano .env
+```
+
+Dans `.env` :
+
+```
+DJANGO_DEBUG=0
+DJANGO_SECRET_KEY=<longue chaîne aléatoire>
+DJANGO_ALLOWED_HOSTS=VOTRE_USER.pythonanywhere.com
+DJANGO_CSRF_TRUSTED_ORIGINS=https://VOTRE_USER.pythonanywhere.com
+DHT_API_KEY=<clé partagée avec l'ESP8266>
+SITE_URL=https://VOTRE_USER.pythonanywhere.com
+```
+
+Générer une valeur aléatoire : `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+
+## 2. Base et fichiers statiques
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py collectstatic --noinput
+```
+
+## 3. Web app (onglet Web)
+
+1. *Add a new web app* → *Manual configuration* → même version de Python que le venv.
+2. **Source code** : `/home/VOTRE_USER/coldchain`
+3. **Virtualenv** : `/home/VOTRE_USER/.virtualenvs/coldchain`
+4. **Static files** : URL `/static/` → dossier `/home/VOTRE_USER/coldchain/staticfiles`
+5. Fichier WSGI (lien dans l'onglet Web), remplacer le contenu par :
+
+```python
+import os, sys
+path = "/home/VOTRE_USER/coldchain"
+if path not in sys.path:
+    sys.path.insert(0, path)
+os.environ["DJANGO_SETTINGS_MODULE"] = "projet.settings"
+from django.core.wsgi import get_wsgi_application
+application = get_wsgi_application()
+```
+
+6. Activer *Force HTTPS*, puis **Reload**.
+
+Le fichier `.env` est lu par `settings.py` depuis la racine du projet.
+
+## 4. Worker (compte payant)
+
+Onglet *Tasks* → *Always-on tasks* → commande :
+
+```
+/home/VOTRE_USER/.virtualenvs/coldchain/bin/python /home/VOTRE_USER/coldchain/manage.py coldchain_worker
+```
+
+Telegram : suivre le README (token dans `.env`). Le worker utilise le long polling, pas besoin de webhook.
+
+## 5. ESP8266
+
+Dans `firmware/esp8266_dht11.ino` :
+
+- `WIFI_SSID`, `WIFI_PASS` : ton Wi-Fi (ne pas les commiter).
+- `API_URL` : `https://VOTRE_USER.pythonanywhere.com/post/`
+- `API_KEY` : la même valeur que `DHT_API_KEY`.
+
+Le sketch utilise HTTPS sans vérifier le certificat (`setInsecure()`). La clé API empêche l'envoi par un tiers,
+mais n'empêche pas l'écoute sur le réseau. Une vérification par empreinte ou certificat racine est possible plus tard.
+
+## 6. Vérifications
+
+```bash
+curl -i -X POST https://VOTRE_USER.pythonanywhere.com/post/ \
+  -H "Content-Type: application/json" -H "X-API-Key: <DHT_API_KEY>" \
+  -d '{"temperature": 4.2, "humidity": 61}'
+```
+
+Attendu : `201` avec un champ `statut`. Sans clé : `403`. Puis ouvrir le site, se connecter, voir la mesure sur le tableau de bord.
+Moniteur série de l'ESP8266 (115200 bauds) : `... -> 201 ...`.
+
+## Mises à jour
+
+```bash
+cd ~/coldchain && git pull && source ~/.virtualenvs/coldchain/bin/activate
+pip install -r requirements.txt && python manage.py migrate && python manage.py collectstatic --noinput
+```
+
+Puis *Reload* dans l'onglet Web (et redémarrer l'Always-on task).
