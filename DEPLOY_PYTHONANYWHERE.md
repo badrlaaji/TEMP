@@ -66,7 +66,24 @@ application = get_wsgi_application()
 
 Le fichier `.env` est lu par `settings.py` depuis la racine du projet.
 
-## 4. Worker (compte payant)
+## 4a. Telegram sans worker (compte gratuit)
+
+Le webhook reçoit les clics sur « Valider » directement dans le site, sans processus permanent.
+
+1. Dans `.env` : `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` et `TELEGRAM_WEBHOOK_SECRET=<chaîne aléatoire>`.
+2. *Reload* la web app, puis dans la console Bash :
+
+```bash
+python manage.py telegram_webhook https://VOTRE_USER.pythonanywhere.com
+```
+
+3. Si la commande échoue (connexion refusée), `api.telegram.org` n'est pas accessible depuis ton compte gratuit :
+   Telegram ne marchera pas sans passer au plan payant. Les alertes restent visibles sur le site.
+
+Ce qui reste perdu sans worker : la détection « capteur hors ligne » et les escalades quand plus aucune mesure n'arrive
+(elles ne sont évaluées qu'à la réception d'une mesure).
+
+## 4b. Worker (compte payant)
 
 Onglet *Tasks* → *Always-on tasks* → commande :
 
