@@ -13,8 +13,11 @@ Remplacer `VOTRE_USER` par ton nom d'utilisateur PythonAnywhere.
 
 ## 1. Code et environnement (console Bash PythonAnywhere)
 
+La nouvelle interface (3 cartes, graphe détaillé, incidents) est sur la branche
+`claude/sweet-volta-lm47tb`. Tant qu'elle n'est pas fusionnée dans `main`, cloner cette branche :
+
 ```bash
-git clone https://github.com/badrlaaji/TEMP.git coldchain
+git clone -b claude/sweet-volta-lm47tb https://github.com/badrlaaji/TEMP.git coldchain
 cd coldchain
 python3.12 -m venv ~/.virtualenvs/coldchain
 source ~/.virtualenvs/coldchain/bin/activate
@@ -63,6 +66,8 @@ application = get_wsgi_application()
 ```
 
 6. Activer *Force HTTPS*, puis **Reload**.
+7. Compte gratuit : la web app s'arrête si elle n'est pas prolongée. Revenir régulièrement dans l'onglet Web
+   et cliquer sur le bouton de prolongation (*Run until …*).
 
 Le fichier `.env` est lu par `settings.py` depuis la racine du projet.
 
@@ -113,6 +118,9 @@ curl -i -X POST https://VOTRE_USER.pythonanywhere.com/post/ \
 ```
 
 Attendu : `201` avec un champ `statut`. Sans clé : `403`. Puis ouvrir le site, se connecter, voir la mesure sur le tableau de bord.
+
+Si une page s'affiche sans mise en forme : le mapping *Static files* (étape 3.4) ou `collectstatic` manque.
+Si erreur 500/400 : lire le *Error log* (onglet Web) ; souvent `DJANGO_ALLOWED_HOSTS` mal écrit dans `.env`.
 Moniteur série de l'ESP8266 (115200 bauds) : `... -> 201 ...`.
 
 ## Mises à jour
