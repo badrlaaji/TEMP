@@ -14,7 +14,7 @@ L’application les enregistre, les compare à des seuils, affiche un tableau de
 | **Escalade** | Employé(s) → Manager → Chef. Sans validation en **2 h** (réglable), l’incident passe au niveau supérieur. Un niveau vide est sauté |
 | **Telegram** | message avec bouton **✅ Valider l’alerte** ; à la validation les messages sont mis à jour pour tous. Commandes `/etat`, `/alertes`. Liaison du compte en un clic depuis la page Profil |
 | **Email** | canal de secours optionnel |
-| **Tableau de bord** | 3 cartes en direct (rafraîchies toutes les 15 s) : **Température** et **Humidité** (valeur, jauge, courbe 24 h, min/moy/max) cliquables vers leur graphe détaillé ; **Incidents** : les 5 derniers, case « J’ai bien vu et reçu cet incident » obligatoire pour valider, bouton « Créer un incident de test » |
+| **Tableau de bord** | 3 cartes en direct (rafraîchies toutes les 15 s) : **Température** et **Humidité** (valeur, « il y a … », jauge de la plage) cliquables vers leur graphe détaillé ; **Incidents** : les 5 derniers, case « J’ai bien vu et reçu cet incident » obligatoire pour valider, bouton « Créer un incident de test » |
 | **Graphe détaillé** | `/mesures/temperature/` et `/mesures/humidite/` : intervalle rapide ou libre sans rechargement, zoom qui recharge plus de détail (jusqu’aux mesures brutes), parcours point par point (clic, ← →, saut d’écart en écart), export CSV de l’intervalle ou de la vue zoomée, image PNG |
 | **Historique** | périodes rapides (1 h → 30 j, tout) ou dates libres, graphes zoomables et synchronisés, plages autorisées et périodes d’alerte affichées, tableau paginé filtrable « hors limites » |
 | **Indicateurs** | conformité %, min/moy/max, **TCM** (température cinétique moyenne), durée cumulée hors limites |

@@ -350,7 +350,8 @@ table.data a.row-link:hover { text-decoration: underline; }
 .live-strip .live-dot { background: var(--good); }
 .live-strip .live-dot.off { background: #9aa39c; }
 
-.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: stretch; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: stretch; }
+.cards-metrics { display: grid; grid-template-rows: 1fr 1fr; gap: 18px; }
 .mcard {
     position: relative; display: flex; flex-direction: column; gap: 14px;
     padding: 20px 22px 18px; border: 1px solid var(--line); border-radius: 10px;
@@ -387,15 +388,10 @@ table.data a.row-link:hover { text-decoration: underline; }
 .mcard .range-marker { border-color: var(--surface); background: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .mcard.is-out .range-marker { background: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
 .mcard .range-labels { color: var(--muted); }
-.spark { width: 100%; flex: 1 1 64px; min-height: 64px; display: block; }
-.spark-band { fill: rgba(10, 172, 35, .08); }
-.spark-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.mcard-temp .spark-line { stroke: var(--series-temp); }
-.mcard-hum .spark-line { stroke: var(--series-hum); }
-.spark-out { fill: var(--critical); }
-.mcard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
-.mcard-stats dt { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.mcard-stats dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
+.mcard-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mcard-age { margin: 0 0 6px; display: inline-flex; align-items: center; color: var(--good-ink); font-size: 13px; font-weight: 500; }
+.mcard-age.is-off { color: var(--offline-ink); }
+.mcard-age time::first-letter { text-transform: none; }
 .mcard-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; color: var(--forest-light); font-size: 12.5px; font-weight: 600; }
 .mcard-foot svg { width: 14px; height: 14px; transition: transform .15s; }
 .mcard:hover .mcard-foot svg { transform: translateX(3px); }
@@ -474,8 +470,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .icard { grid-column: 1 / -1; }
+    .cards { grid-template-columns: 1fr; }
+    .cards-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
     .explorer { grid-template-columns: 1fr; }
     .inspector { position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
     .inspector-title { grid-column: 1 / -1; }
@@ -507,7 +503,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     .step::before { display: none; }
     .chart { height: 260px; }
     .chart-xl { height: 340px; }
-    .cards { grid-template-columns: 1fr; }
+    .cards-metrics { grid-template-columns: 1fr; }
     .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .toolbar { position: static; }
     .toolbar .spacer { display: none; }
@@ -517,7 +513,6 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 }
 @media (max-width: 460px) {
     .grid-4 { grid-template-columns: 1fr; }
-    .mcard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .segmented { flex-wrap: wrap; }
 }
 
@@ -530,3 +525,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     .panel, .kpi { box-shadow: none; break-inside: avoid; }
     .chart { height: 230px; }
 }
+
+/* cartes mesure (tableau de bord) : valeur mise en avant, contenu réparti verticalement */
+.cards-metrics .mcard { justify-content: space-between; }
+.cards-metrics .mcard-value { font-size: clamp(54px, 6vw, 76px); }

@@ -45,62 +45,6 @@
     var live = document.querySelector("[data-live-url]");
     if (!live) { return; }
 
-    var NS = "http://www.w3.org/2000/svg";
-    function svgEl(name, attrs) {
-        var el = document.createElementNS(NS, name);
-        Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
-        return el;
-    }
-
-    /* Mini-courbe 24 h en SVG pur : rapide, aucune bibliothèque. */
-    function sparkline(svg, data, metric) {
-        var col = metric === "temp" ? 1 : 4;
-        var lo = data.seuils[metric === "temp" ? "temp_min" : "hum_min"];
-        var hi = data.seuils[metric === "temp" ? "temp_max" : "hum_max"];
-        var pts = data.points.filter(function (p) { return p[col] != null; });
-        while (svg.firstChild) { svg.removeChild(svg.firstChild); }
-        if (pts.length < 2) { return; }
-        /* dessin à la taille réelle : pas de déformation quand la carte s'agrandit */
-        var W = Math.max(svg.clientWidth, 100), H = Math.max(svg.clientHeight, 40), pad = 6;
-        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-        var vals = pts.map(function (p) { return p[col]; }).concat([lo, hi]);
-        var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
-        var marge = (vmax - vmin) * 0.1 || 1;
-        vmin -= marge; vmax += marge;
-        var t0 = data.debut, t1 = data.fin;
-        function x(t) { return ((t - t0) / (t1 - t0)) * W; }
-        function y(v) { return pad + (1 - (v - vmin) / (vmax - vmin)) * (H - 2 * pad); }
-        svg.appendChild(svgEl("rect", { x: 0, y: y(hi), width: W, height: Math.max(0, y(lo) - y(hi)), "class": "spark-band" }));
-        var d = "", enCours = false;
-        data.points.forEach(function (p) {
-            if (p[col] == null) { enCours = false; return; }
-            d += (enCours ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[col]).toFixed(1);
-            enCours = true;
-        });
-        svg.appendChild(svgEl("path", { d: d + "", "class": "spark-line", "vector-effect": "non-scaling-stroke" }));
-        pts.forEach(function (p) {
-            if (p[col] > hi || p[col] < lo) {
-                svg.appendChild(svgEl("circle", { cx: x(p[0]), cy: y(p[col]), r: 2, "class": "spark-out" }));
-            }
-        });
-    }
-
-    var sparkUrl = live.getAttribute("data-spark-url"), sparkData = null;
-    function drawSparks() {
-        if (!sparkData) { return; }
-        live.querySelectorAll("[data-spark]").forEach(function (svg) { sparkline(svg, sparkData, svg.getAttribute("data-spark")); });
-    }
-    function loadSparks() {
-        if (!sparkUrl) { return; }
-        fetch(sparkUrl, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-            if (data) { sparkData = data; drawSparks(); }
-        }).catch(function () {});
-    }
-    var resizeTimer = null;
-    window.addEventListener("resize", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawSparks, 150); });
-    loadSparks();
-    setInterval(loadSparks, 120000);
-
     var url = live.getAttribute("data-live-url");
     var alertesConnues = (live.getAttribute("data-alertes") || "").split(",").filter(Boolean).join(",");
     function fr(x, d) { return x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -130,11 +74,10 @@
             if (e.mesure) {
                 majMetric("temp", e.mesure.temperature);
                 majMetric("hum", e.mesure.humidity);
-                var t = live.querySelector("[data-last-time]");
-                if (t) {
+                live.querySelectorAll("[data-last-time]").forEach(function (t) {
                     t.setAttribute("datetime", e.mesure.date);
                     t.title = new Date(e.mesure.date).toLocaleString("fr-FR");
-                }
+                });
                 tick();
             }
         }).catch(function () {});

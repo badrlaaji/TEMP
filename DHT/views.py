@@ -60,12 +60,24 @@ def dht_view(request):
     cfg = Configuration.get()
     etat = etat_courant()
     derniere = Dht11.objects.order_by("-date").first()
-    stats = None
-    periode = None
-    if derniere:
-        # 24 h se terminant à la dernière mesure : utile même si le capteur est arrêté
-        periode = history.periode_depuis_requete({"periode": "24h", "ancre": "derniere"})
-        stats = history.statistiques(periode, cfg)
+    cartes = []
+    for slug, bas, haut, marge in (
+        ("temperature", cfg.temp_min, cfg.temp_max, 0.6),
+        ("humidite", cfg.hum_min, cfg.hum_max, 0.35),
+    ):
+        g = GRANDEURS[slug]
+        valeur = getattr(derniere, g["champ"]) if derniere else None
+        cartes.append(
+            {
+                **g,
+                "slug": slug,
+                "bas": bas,
+                "haut": haut,
+                "valeur": valeur,
+                "hors": valeur is not None and not (bas <= valeur <= haut),
+                "echelle": {"min": bas - (haut - bas) * marge, "max": haut + (haut - bas) * marge},
+            }
+        )
     ouvertes = {a.pk: a for a in _alertes_ouvertes(cfg)}
     incidents = []
     for a in Alerte.objects.select_related("validee_par")[:5]:
@@ -78,8 +90,7 @@ def dht_view(request):
             "cfg": cfg,
             "etat": etat,
             "derniere": derniere,
-            "stats": stats,
-            "periode": periode,
+            "cartes": cartes,
             "incidents": incidents,
             "nb_ouvertes": len(ouvertes),
             "ouvertes_cachees": len([pk for pk in ouvertes if pk not in affichees]),

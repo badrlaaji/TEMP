@@ -2,7 +2,7 @@
 {% load static coldchain %}
 {% block title %}Tableau de bord{% endblock %}
 {% block content %}
-<div data-live-url="{% url 'api-etat' %}" data-alertes="{{ etat.alertes_ids|join:',' }}" {% if derniere %}data-spark-url="{% url 'api-historique' %}?periode=24h&amp;ancre=derniere&amp;max=240"{% endif %}>
+<div data-live-url="{% url 'api-etat' %}" data-alertes="{{ etat.alertes_ids|join:',' }}">
 
 <header class="page-heading dash-heading">
     <div>
@@ -12,79 +12,44 @@
     <div class="live-strip" data-statut="{{ etat.statut }}" role="status">
         <span class="live-strip-icon">{% if etat.statut == "conforme" %}{% icon "check-circle" %}{% elif etat.statut == "hors_limites" %}{% icon "alert" %}{% else %}{% icon "offline" %}{% endif %}</span>
         <span>
-            <strong data-live-label>{% if etat.statut == "conforme" %}Tout est conforme{% elif etat.statut == "hors_limites" %}Hors limites{% elif etat.statut == "hors_ligne" %}Capteur hors ligne{% else %}Aucune donnée{% endif %}</strong>
-            {% if derniere %}<small><span class="live-dot {% if etat.statut == 'hors_ligne' %}off{% endif %}" aria-hidden="true"></span>Mesure <time data-relative data-last-time datetime="{{ derniere.date|date:'c' }}" title="{{ derniere.date|date:'d/m/Y H:i:s' }}">{{ derniere.date|date:"d/m H:i" }}</time> · {{ total_mesures }} au total</small>
-            {% else %}<small>Le capteur n’a encore rien envoyé</small>{% endif %}
+            <strong>{% if etat.statut == "conforme" %}Tout est conforme{% elif etat.statut == "hors_limites" %}Hors limites{% elif etat.statut == "hors_ligne" %}Capteur hors ligne{% else %}Aucune donnée{% endif %}</strong>
+            <small>{% if derniere %}{{ total_mesures }} mesures enregistrées{% else %}Le capteur n’a encore rien envoyé{% endif %}</small>
         </span>
     </div>
 </header>
 
 <div class="cards">
-    {# ------------------------------------------------ Température #}
-    {% echelle cfg.temp_min cfg.temp_max as et %}
-    <article class="mcard mcard-temp {% if 'temp_haute' in etat.ecarts or 'temp_basse' in etat.ecarts %}is-out{% endif %}" data-metric="temp" data-min="{{ cfg.temp_min|stringformat:'s' }}" data-max="{{ cfg.temp_max|stringformat:'s' }}" data-scale-min="{{ et.min|stringformat:'s' }}" data-scale-max="{{ et.max|stringformat:'s' }}">
+    <div class="cards-metrics">
+    {% for m in cartes %}
+    <article class="mcard mcard-{{ m.cle }} {% if m.hors %}is-out{% endif %}" data-metric="{{ m.cle }}" data-min="{{ m.bas|stringformat:'s' }}" data-max="{{ m.haut|stringformat:'s' }}" data-scale-min="{{ m.echelle.min|stringformat:'s' }}" data-scale-max="{{ m.echelle.max|stringformat:'s' }}">
         <header class="mcard-head">
-            <span class="mcard-icon">{% icon "thermo" %}</span>
-            <h2><a class="mcard-link" href="{% url 'mesure-detail' 'temperature' %}">Température</a></h2>
+            <span class="mcard-icon">{% if m.cle == "temp" %}{% icon "thermo" %}{% else %}{% icon "droplet" %}{% endif %}</span>
+            <h2><a class="mcard-link" href="{% url 'mesure-detail' m.slug %}">{{ m.titre }}</a></h2>
             <span class="status status-good chip-ok">{% icon "check" %}Dans la plage</span>
             <span class="status status-critical chip-out">{% icon "alert" %}Hors plage</span>
         </header>
         {% if derniere %}
-        <p class="mcard-value tabular"><span data-value>{{ derniere.temperature|floatformat:1 }}</span><small>°C</small></p>
+        <div class="mcard-main">
+            <p class="mcard-value tabular"><span data-value>{{ m.valeur|floatformat:1 }}</span><small>{{ m.unite }}</small></p>
+            <p class="mcard-age {% if etat.statut == 'hors_ligne' %}is-off{% endif %}">
+                <span class="live-dot {% if etat.statut == 'hors_ligne' %}off{% endif %}" aria-hidden="true"></span>
+                <span>{% if etat.statut == "hors_ligne" %}capteur hors ligne · {% endif %}<time data-relative data-last-time datetime="{{ derniere.date|date:'c' }}" title="{{ derniere.date|date:'d/m/Y H:i:s' }}">{{ derniere.date|date:"d/m H:i" }}</time></span>
+            </p>
+        </div>
         <div class="range" aria-hidden="true">
             <div class="range-track">
-                <div class="range-ok" style="left:{% position cfg.temp_min et.min et.max %}%;right:{% droite cfg.temp_max et.min et.max %}%"></div>
-                <div class="range-marker" style="left:{% position derniere.temperature et.min et.max %}%"></div>
+                <div class="range-ok" style="left:{% position m.bas m.echelle.min m.echelle.max %}%;right:{% droite m.haut m.echelle.min m.echelle.max %}%"></div>
+                <div class="range-marker" style="left:{% position m.valeur m.echelle.min m.echelle.max %}%"></div>
             </div>
-            <div class="range-labels"><span>plage autorisée</span><span>{{ cfg.temp_min|floatformat:1 }} – {{ cfg.temp_max|floatformat:1 }} °C</span></div>
+            <div class="range-labels"><span>plage autorisée</span><span>{{ m.bas|floatformat:m.decimales }} – {{ m.haut|floatformat:m.decimales }} {{ m.unite }}</span></div>
         </div>
-        <svg class="spark" data-spark="temp" aria-hidden="true"></svg>
-        {% if stats.nombre %}
-        <dl class="mcard-stats">
-            <div><dt>Min 24 h</dt><dd class="tabular">{{ stats.temp_min|floatformat:1 }}</dd></div>
-            <div><dt>Moyenne</dt><dd class="tabular">{{ stats.temp_moy|floatformat:1 }}</dd></div>
-            <div><dt>Max 24 h</dt><dd class="tabular">{{ stats.temp_max|floatformat:1 }}</dd></div>
-            <div><dt>Conformité</dt><dd class="tabular">{{ stats.conformite_temp|floatformat:0 }} %</dd></div>
-        </dl>
-        {% endif %}
         {% else %}
         <p class="mcard-empty">Pas encore de mesure.</p>
         {% endif %}
-        <footer class="mcard-foot">Graphe détaillé, intervalle &amp; export CSV {% icon "chevron" %}</footer>
+        <footer class="mcard-foot">Voir le graphe {% icon "chevron" %}</footer>
     </article>
-
-    {# ------------------------------------------------ Humidité #}
-    {% echelle cfg.hum_min cfg.hum_max 0.35 as eh %}
-    <article class="mcard mcard-hum {% if 'hum_haute' in etat.ecarts or 'hum_basse' in etat.ecarts %}is-out{% endif %}" data-metric="hum" data-min="{{ cfg.hum_min|stringformat:'s' }}" data-max="{{ cfg.hum_max|stringformat:'s' }}" data-scale-min="{{ eh.min|stringformat:'s' }}" data-scale-max="{{ eh.max|stringformat:'s' }}">
-        <header class="mcard-head">
-            <span class="mcard-icon">{% icon "droplet" %}</span>
-            <h2><a class="mcard-link" href="{% url 'mesure-detail' 'humidite' %}">Humidité</a></h2>
-            <span class="status status-good chip-ok">{% icon "check" %}Dans la plage</span>
-            <span class="status status-critical chip-out">{% icon "alert" %}Hors plage</span>
-        </header>
-        {% if derniere %}
-        <p class="mcard-value tabular"><span data-value>{{ derniere.humidity|floatformat:1 }}</span><small>%</small></p>
-        <div class="range" aria-hidden="true">
-            <div class="range-track">
-                <div class="range-ok" style="left:{% position cfg.hum_min eh.min eh.max %}%;right:{% droite cfg.hum_max eh.min eh.max %}%"></div>
-                <div class="range-marker" style="left:{% position derniere.humidity eh.min eh.max %}%"></div>
-            </div>
-            <div class="range-labels"><span>plage autorisée</span><span>{{ cfg.hum_min|floatformat:0 }} – {{ cfg.hum_max|floatformat:0 }} %</span></div>
-        </div>
-        <svg class="spark" data-spark="hum" aria-hidden="true"></svg>
-        {% if stats.nombre %}
-        <dl class="mcard-stats">
-            <div><dt>Min 24 h</dt><dd class="tabular">{{ stats.hum_min|floatformat:0 }}</dd></div>
-            <div><dt>Moyenne</dt><dd class="tabular">{{ stats.hum_moy|floatformat:0 }}</dd></div>
-            <div><dt>Max 24 h</dt><dd class="tabular">{{ stats.hum_max|floatformat:0 }}</dd></div>
-            <div><dt>Conformité</dt><dd class="tabular">{{ stats.conformite_hum|floatformat:0 }} %</dd></div>
-        </dl>
-        {% endif %}
-        {% else %}
-        <p class="mcard-empty">Pas encore de mesure.</p>
-        {% endif %}
-        <footer class="mcard-foot">Graphe détaillé, intervalle &amp; export CSV {% icon "chevron" %}</footer>
-    </article>
+    {% endfor %}
+    </div>
 
     {# ------------------------------------------------ Incidents #}
     <article class="mcard icard {% if nb_ouvertes %}has-open{% endif %}" aria-labelledby="t-inc">
