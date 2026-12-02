@@ -13,11 +13,8 @@ Remplacer `VOTRE_USER` par ton nom d'utilisateur PythonAnywhere.
 
 ## 1. Code et environnement (console Bash PythonAnywhere)
 
-La nouvelle interface (3 cartes, graphe détaillé, incidents) est sur la branche
-`claude/sweet-volta-lm47tb`. Tant qu'elle n'est pas fusionnée dans `main`, cloner cette branche :
-
 ```bash
-git clone -b claude/sweet-volta-lm47tb https://github.com/badrlaaji/TEMP.git coldchain
+git clone https://github.com/badrlaaji/TEMP.git coldchain
 cd coldchain
 python3.12 -m venv ~/.virtualenvs/coldchain
 source ~/.virtualenvs/coldchain/bin/activate
