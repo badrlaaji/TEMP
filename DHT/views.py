@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -32,6 +32,29 @@ def _alertes_ouvertes(cfg):
     return lst
 
 
+GRANDEURS = {
+    "temperature": {
+        "cle": "temp",
+        "titre": "Température",
+        "unite": "°C",
+        "champ": "temperature",
+        "decimales": 1,
+    },
+    "humidite": {
+        "cle": "hum",
+        "titre": "Humidité",
+        "unite": "%",
+        "champ": "humidity",
+        "decimales": 0,
+    },
+}
+
+
+def _safe_next(request, defaut):
+    suivant = request.POST.get("next", "")
+    return suivant if suivant.startswith("/") and not suivant.startswith("//") else defaut
+
+
 @login_required
 def dht_view(request):
     cfg = Configuration.get()
@@ -43,6 +66,11 @@ def dht_view(request):
         # 24 h se terminant à la dernière mesure : utile même si le capteur est arrêté
         periode = history.periode_depuis_requete({"periode": "24h", "ancre": "derniere"})
         stats = history.statistiques(periode, cfg)
+    ouvertes = {a.pk: a for a in _alertes_ouvertes(cfg)}
+    incidents = []
+    for a in Alerte.objects.select_related("validee_par")[:5]:
+        incidents.append(ouvertes.get(a.pk, a))
+    affichees = {a.pk for a in incidents}
     return render(
         request,
         "DHT/dashboard.html",
@@ -52,12 +80,45 @@ def dht_view(request):
             "derniere": derniere,
             "stats": stats,
             "periode": periode,
-            "alertes_ouvertes": _alertes_ouvertes(cfg),
-            "dernieres_alertes": Alerte.objects.exclude(statut=Alerte.OUVERTE).select_related("validee_par")[:5],
+            "incidents": incidents,
+            "nb_ouvertes": len(ouvertes),
+            "ouvertes_cachees": len([pk for pk in ouvertes if pk not in affichees]),
             "total_mesures": Dht11.objects.count(),
-            "form_validation": ValidationForm(),
             "profil": _profil(request.user),
             "nav": "dashboard",
+        },
+    )
+
+
+@login_required
+def mesure_detail(request, grandeur):
+    if grandeur not in GRANDEURS:
+        raise Http404
+    cfg = Configuration.get()
+    g = GRANDEURS[grandeur]
+    derniere = Dht11.objects.order_by("-date").first()
+    etat = etat_courant()
+    valeur = getattr(derniere, g["champ"]) if derniere else None
+    if g["cle"] == "temp":
+        bas, haut = cfg.temp_min, cfg.temp_max
+    else:
+        bas, haut = cfg.hum_min, cfg.hum_max
+    return render(
+        request,
+        "DHT/mesure.html",
+        {
+            "cfg": cfg,
+            "g": g,
+            "grandeur": grandeur,
+            "autre": "humidite" if grandeur == "temperature" else "temperature",
+            "derniere": derniere,
+            "valeur": valeur,
+            "hors": valeur is not None and not (bas <= valeur <= haut),
+            "bas": bas,
+            "haut": haut,
+            "hors_ligne": etat["statut"] == "hors_ligne",
+            "periodes": history.PERIODES,
+            "nav": grandeur,
         },
     )
 
@@ -102,15 +163,27 @@ def _fr(v, n=1):
 
 @login_required
 def export_csv(request):
+    """CSV (compatible Excel FR). ?grandeur=temperature|humidite limite l'export à une seule mesure."""
     cfg = Configuration.get()
     periode = history.periode_depuis_requete(request.GET)
+    grandeur = request.GET.get("grandeur", "")
+    g = GRANDEURS.get(grandeur)
     reponse = HttpResponse(content_type="text/csv; charset=utf-8")
-    nom = f"mesures_{timezone.localtime(periode.debut):%Y%m%d-%H%M}_{timezone.localtime(periode.fin):%Y%m%d-%H%M}.csv"
+    prefixe = grandeur if g else "mesures"
+    nom = f"{prefixe}_{timezone.localtime(periode.debut):%Y%m%d-%H%M}_{timezone.localtime(periode.fin):%Y%m%d-%H%M}.csv"
     reponse["Content-Disposition"] = f'attachment; filename="{nom}"'
-    reponse.write("﻿")  # BOM pour qu'Excel lise les accents
+    reponse.write("\ufeff")  # BOM pour qu'Excel lise les accents
     w = csv.writer(reponse, delimiter=";")
-    w.writerow(["Date", "Heure", "Température (°C)", "Humidité (%)", "Statut", "Écarts"])
     libelles = dict(Alerte.TYPES)
+    if g:
+        w.writerow(["Date", "Heure", f"{g['titre']} ({g['unite']})", "Seuil min", "Seuil max", "Statut"])
+        bas, haut = (cfg.temp_min, cfg.temp_max) if g["cle"] == "temp" else (cfg.hum_min, cfg.hum_max)
+        for d, v in history.mesures(periode).order_by("date").values_list("date", g["champ"]).iterator():
+            loc = timezone.localtime(d)
+            statut = "Conforme" if bas <= v <= haut else ("Trop haute" if v > haut else "Trop basse")
+            w.writerow([loc.strftime("%d/%m/%Y"), loc.strftime("%H:%M:%S"), _fr(v), _fr(bas), _fr(haut), statut])
+        return reponse
+    w.writerow(["Date", "Heure", "Température (°C)", "Humidité (%)", "Statut", "Écarts"])
     for d, t, h in history.mesures(periode).order_by("date").values_list("date", "temperature", "humidity").iterator():
         ecarts = cfg.statut_mesure(t, h)
         loc = timezone.localtime(d)
@@ -217,7 +290,7 @@ def detail_alerte(request, pk):
             "evenements": alerte.evenements.select_related("destinataire"),
             "etapes": etapes,
             "query": query,
-            "form_validation": ValidationForm(),
+            "grandeur_graphe": "humidite" if alerte.type in (Alerte.HUM_HAUTE, Alerte.HUM_BASSE) else "temperature",
             "peut_valider": alerts.peut_valider(request.user),
             "nav": "alertes",
         },
@@ -229,15 +302,20 @@ def detail_alerte(request, pk):
 def valider_alerte(request, pk):
     alerte = get_object_or_404(Alerte, pk=pk)
     if not alerts.peut_valider(request.user):
-        return HttpResponseForbidden("Seuls les membres de la hiérarchie d'alerte peuvent valider.")
+        return HttpResponseForbidden("Seuls les membres de la hiérarchie (employé, manager, chef) peuvent valider.")
+    suivant = _safe_next(request, "/")
     form = ValidationForm(request.POST)
-    commentaire = form.cleaned_data["commentaire"] if form.is_valid() else ""
-    if alerts.valider(alerte, request.user, commentaire):
-        messages.success(request, f"Alerte #{alerte.pk} validée. L'escalade est arrêtée.")
+    if not form.is_valid():
+        if "recu" in form.errors:
+            messages.error(request, form.errors["recu"][0])
+        else:
+            messages.error(request, "Commentaire invalide (1000 caractères maximum).")
+        return redirect(suivant)
+    if alerts.valider(alerte, request.user, form.cleaned_data["commentaire"]):
+        messages.success(request, f"Incident #{alerte.pk} : réception confirmée et validé. L’escalade est arrêtée.")
     else:
-        messages.info(request, f"L'alerte #{alerte.pk} avait déjà été validée.")
-    suivant = request.POST.get("next", "")
-    return redirect(suivant if suivant.startswith("/") and not suivant.startswith("//") else "dht-home")
+        messages.info(request, f"L’incident #{alerte.pk} avait déjà été validé.")
+    return redirect(suivant)
 
 
 @login_required
@@ -247,7 +325,7 @@ def parametres(request):
     form = ConfigurationForm(request.POST or None, instance=cfg)
     if request.method == "POST":
         if not profil.peut_configurer:
-            return HttpResponseForbidden("Réservé à l'administrateur.")
+            return HttpResponseForbidden("Réservé au chef.")
         if form.is_valid():
             form.save()
             messages.success(request, "Paramètres enregistrés.")
@@ -277,10 +355,13 @@ def parametres(request):
 @login_required
 @require_POST
 def alerte_test(request):
-    if not _profil(request.user).peut_configurer:
-        return HttpResponseForbidden("Réservé à l'administrateur.")
+    """Incident de test (faux incident) : suit exactement le parcours d'un vrai (notification, escalade)."""
+    if not alerts.peut_valider(request.user):
+        return HttpResponseForbidden("Réservé aux membres de la hiérarchie (employé, manager, chef).")
     a = alerts.alerte_de_test(request.user)
-    messages.success(request, f"Alerte de test #{a.pk} déclenchée : suis l'escalade sur sa page.")
+    messages.success(request, f"Incident de test #{a.pk} créé et envoyé au premier niveau.")
+    if request.POST.get("next"):
+        return redirect(_safe_next(request, "dht-home"))
     return redirect("alerte-detail", pk=a.pk)
 
 

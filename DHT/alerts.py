@@ -4,9 +4,9 @@ Fonctionnement de l'escalade :
   1. Une alerte est créée quand N mesures consécutives sortent des seuils
      (ou quand le capteur se tait plus de X minutes).
   2. Elle est envoyée au niveau le plus bas de la hiérarchie qui a des membres
-     (Opérateur, puis Superviseur, puis Administrateur).
+     (Employé, puis Manager, puis Chef).
   3. Si personne ne la valide pendant `delai_escalade_minutes` (2 h par défaut),
-     elle passe au niveau supérieur, et ainsi de suite jusqu'à l'administrateur.
+     elle passe au niveau supérieur, et ainsi de suite jusqu'au chef.
   4. La validation (bouton Telegram ou tableau de bord) arrête l'escalade.
 """
 import html
@@ -83,7 +83,7 @@ def description(alerte):
     if alerte.type == Alerte.HORS_LIGNE:
         return f"Aucune mesure reçue depuis {int(alerte.valeur or 0)} min"
     if alerte.type == Alerte.TEST:
-        return "Ceci est une alerte de test déclenchée depuis le tableau de bord"
+        return "Ceci est un incident de test (faux incident) déclenché depuis le tableau de bord"
     sens = "max" if alerte.type in (Alerte.TEMP_HAUTE, Alerte.HUM_HAUTE) else "min"
     return f"{_fmt(alerte.valeur, alerte.unite)} (seuil {sens} {_fmt(alerte.seuil, alerte.unite)})"
 

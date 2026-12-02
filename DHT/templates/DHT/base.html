@@ -18,8 +18,10 @@
         </a>
         <nav class="nav" aria-label="Navigation principale">
             <a href="{% url 'dht-home' %}" {% if nav == "dashboard" %}aria-current="page"{% endif %}>Tableau de bord</a>
+            <a href="{% url 'mesure-detail' 'temperature' %}" {% if nav == "temperature" %}aria-current="page"{% endif %}>Température</a>
+            <a href="{% url 'mesure-detail' 'humidite' %}" {% if nav == "humidite" %}aria-current="page"{% endif %}>Humidité</a>
+            <a href="{% url 'alertes' %}" {% if nav == "alertes" %}aria-current="page"{% endif %}>Incidents{% if nb_alertes_ouvertes %} <span class="nav-badge" aria-label="{{ nb_alertes_ouvertes }} à valider">{{ nb_alertes_ouvertes }}</span>{% endif %}</a>
             <a href="{% url 'historique' %}" {% if nav == "historique" %}aria-current="page"{% endif %}>Historique</a>
-            <a href="{% url 'alertes' %}" {% if nav == "alertes" %}aria-current="page"{% endif %}>Alertes{% if nb_alertes_ouvertes %} <span class="nav-badge" aria-label="{{ nb_alertes_ouvertes }} à valider">{{ nb_alertes_ouvertes }}</span>{% endif %}</a>
             <a href="{% url 'parametres' %}" {% if nav == "parametres" %}aria-current="page"{% endif %}>Paramètres</a>
         </nav>
         <div class="user-menu">

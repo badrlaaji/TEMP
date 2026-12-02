@@ -11,10 +11,11 @@ L’application les enregistre, les compare à des seuils, affiche un tableau de
 | **Collecte** | `POST /post/` (inchangé pour l’ESP8266), clé API optionnelle `X-API-Key`, rejet des valeurs aberrantes |
 | **Seuils & statut** | plage de température et d’humidité, chaque mesure est *Conforme* ou *Hors limites* |
 | **Alertes** | température haute/basse, humidité haute/basse, **capteur hors ligne** ; déclenchées après N mesures consécutives (anti-fausse alerte) |
-| **Escalade** | Opérateur(s) → Superviseur → Administrateur. Sans validation en **2 h** (réglable), l’alerte passe au niveau supérieur. Un niveau vide est sauté |
+| **Escalade** | Employé(s) → Manager → Chef. Sans validation en **2 h** (réglable), l’incident passe au niveau supérieur. Un niveau vide est sauté |
 | **Telegram** | message avec bouton **✅ Valider l’alerte** ; à la validation les messages sont mis à jour pour tous. Commandes `/etat`, `/alertes`. Liaison du compte en un clic depuis la page Profil |
 | **Email** | canal de secours optionnel |
-| **Tableau de bord** | état en direct (rafraîchi toutes les 15 s), jauges, alertes à valider avec compte à rebours d’escalade, synthèse 24 h, graphes |
+| **Tableau de bord** | 3 cartes en direct (rafraîchies toutes les 15 s) : **Température** et **Humidité** (valeur, jauge, courbe 24 h, min/moy/max) cliquables vers leur graphe détaillé ; **Incidents** : les 5 derniers, case « J’ai bien vu et reçu cet incident » obligatoire pour valider, bouton « Créer un incident de test » |
+| **Graphe détaillé** | `/mesures/temperature/` et `/mesures/humidite/` : intervalle rapide ou libre sans rechargement, zoom qui recharge plus de détail (jusqu’aux mesures brutes), parcours point par point (clic, ← →, saut d’écart en écart), export CSV de l’intervalle ou de la vue zoomée, image PNG |
 | **Historique** | périodes rapides (1 h → 30 j, tout) ou dates libres, graphes zoomables et synchronisés, plages autorisées et périodes d’alerte affichées, tableau paginé filtrable « hors limites » |
 | **Indicateurs** | conformité %, min/moy/max, **TCM** (température cinétique moyenne), durée cumulée hors limites |
 | **Exports** | CSV (compatible Excel FR) et **rapport imprimable / PDF** avec zone de signature |
@@ -43,8 +44,8 @@ les 2 h, détecte un capteur muet et reçoit les clics sur le bouton Telegram.
 3. Relancer `runserver` et `coldchain_worker`.
 4. Chaque personne se connecte au site → **Profil** → **Lier mon Telegram** → *Démarrer*.
 5. **Admin Django** (`/admin/` → Utilisateurs) : donner à chacun son niveau
-   (Opérateur, Superviseur, Administrateur).
-6. **Paramètres** → *Déclencher une alerte de test*. Pour une démo, mettre le délai
+   (Employé, Manager, Chef).
+6. **Tableau de bord** → *Créer un incident de test*. Pour une démo, mettre le délai
    d’escalade à 2 min.
 
 Pas d’URL publique nécessaire : le worker interroge Telegram (long polling).
@@ -59,7 +60,8 @@ Pour un serveur en HTTPS, on peut utiliser un webhook :
 | POST | `/post/` | ESP8266 : `{"temperature": 4.2, "humidity": 61}` → `201` + `statut` |
 | GET | `/list/?limit=500` | dernières mesures (connecté ou clé API) |
 | GET | `/api/etat/` | état courant (tableau de bord) |
-| GET | `/api/historique/?periode=24h` ou `?debut=…&fin=…` | séries agrégées + statistiques |
+| GET | `/api/historique/?periode=24h` ou `?debut=…&fin=…` (`&max=` : nb de points, 50–4000) | séries agrégées + statistiques |
+| GET | `/historique/export.csv?…&grandeur=temperature` | CSV d’une seule grandeur (sans `grandeur` : les deux) |
 
 Un exemple de code ESP8266 est dans `firmware/esp8266_dht11.ino`.
 

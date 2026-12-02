@@ -17,6 +17,7 @@ PERIODES = [
 PERIODES_DICT = {code: duree for code, _, duree in PERIODES}
 PAS_POSSIBLES = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
 POINTS_MAX = 600
+POINTS_MAX_LIMITE = 4000  # plafond demandable par le client (?max=)
 
 
 @dataclass
@@ -149,17 +150,17 @@ def statistiques(periode, cfg=None, lignes=None):
     return stats
 
 
-def _choisir_pas(duree_s, n):
-    if n <= POINTS_MAX * 1.5:
+def _choisir_pas(duree_s, n, points_max=POINTS_MAX):
+    if n <= points_max * 1.5:
         return 0  # pas d'agrégation : points bruts
-    cible = duree_s / POINTS_MAX
+    cible = duree_s / points_max
     for pas in PAS_POSSIBLES:
         if pas >= cible:
             return pas
     return PAS_POSSIBLES[-1]
 
 
-def serie(periode, cfg=None, lignes=None):
+def serie(periode, cfg=None, lignes=None, points_max=POINTS_MAX):
     """Série pour les graphes : points bruts, ou agrégés (moy/min/max) si trop nombreux.
 
     Une valeur `null` est insérée quand le capteur s'est tu, pour que la courbe
@@ -169,7 +170,7 @@ def serie(periode, cfg=None, lignes=None):
     if lignes is None:
         lignes = list(mesures(periode).order_by("date").values_list("date", "temperature", "humidity"))
     duree_s = max((periode.fin - periode.debut).total_seconds(), 1)
-    pas = _choisir_pas(duree_s, len(lignes))
+    pas = _choisir_pas(duree_s, len(lignes), points_max)
     trou = max(cfg.delai_hors_ligne_minutes * 60, pas * 3, 60)
 
     points = []
