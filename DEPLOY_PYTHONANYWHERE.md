@@ -97,11 +97,15 @@ Telegram : suivre le README (token dans `.env`). Le worker utilise le long polli
 
 ## 5. ESP8266
 
-Dans `firmware/esp8266_dht11.ino` :
+Ouvrir `firmware/esp8266_dht11/esp8266_dht11.ino` dans l'Arduino IDE. Dans le même dossier, copier
+`secrets.h.example` en `secrets.h` (ignoré par git : il ne doit jamais être publié) et le remplir :
 
-- `WIFI_SSID`, `WIFI_PASS` : ton Wi-Fi (ne pas les commiter).
+- `WIFI_SSID`, `WIFI_PASS` : ton Wi-Fi (2,4 GHz).
 - `API_URL` : `https://VOTRE_USER.pythonanywhere.com/post/`
 - `API_KEY` : la même valeur que `DHT_API_KEY`.
+
+Sans capteur sous la main, `python tools/simulate_sensor.py https://VOTRE_USER.pythonanywhere.com` (clé dans la
+variable `DHT_API_KEY`) envoie des mesures de test et affiche la réponse du serveur.
 
 Le sketch utilise HTTPS sans vérifier le certificat (`setInsecure()`). La clé API empêche l'envoi par un tiers,
 mais n'empêche pas l'écoute sur le réseau. Une vérification par empreinte ou certificat racine est possible plus tard.

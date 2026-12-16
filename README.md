@@ -63,7 +63,8 @@ Pour un serveur en HTTPS, on peut utiliser un webhook :
 | GET | `/api/historique/?periode=24h` ou `?debut=…&fin=…` (`&max=` : nb de points, 50–4000) | séries agrégées + statistiques |
 | GET | `/historique/export.csv?…&grandeur=temperature` | CSV d’une seule grandeur (sans `grandeur` : les deux) |
 
-Un exemple de code ESP8266 est dans `firmware/esp8266_dht11.ino`.
+Le code de l’ESP8266 est dans `firmware/esp8266_dht11/` (copier `secrets.h.example` en `secrets.h`).
+Sans capteur, `python tools/simulate_sensor.py https://VOTRE_USER.pythonanywhere.com` envoie des mesures de test.
 
 ## Tests
 
