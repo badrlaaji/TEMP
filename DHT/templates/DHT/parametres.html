@@ -6,7 +6,7 @@
     <div>
         <p class="eyebrow">Configuration</p>
         <h1>Seuils <em>&amp; hiérarchie</em></h1>
-        <p class="subtitle">{% if profil.peut_configurer %}Les changements s’appliquent dès la prochaine mesure.{% else %}Lecture seule : seul l’administrateur peut modifier ces réglages.{% endif %}</p>
+        <p class="subtitle">{% if profil.peut_configurer %}Les changements s’appliquent dès la prochaine mesure.{% else %}Lecture seule : seul le chef peut modifier ces réglages.{% endif %}</p>
     </div>
 </header>
 
@@ -54,7 +54,7 @@
 <section class="section" aria-labelledby="t-hier">
     <div class="section-head">
         <div><p class="kicker">Ordre de notification</p><h2 id="t-hier">Hiérarchie d’alerte</h2></div>
-        <p>Une alerte part des opérateurs. Sans validation sous {{ cfg.delai_escalade_minutes|duree }}, elle monte au niveau suivant.{% if user.is_staff %} <a href="{% url 'admin:auth_user_changelist' %}">Gérer les utilisateurs et leur niveau →</a>{% endif %}</p>
+        <p>Un incident part des employés. Sans validation sous {{ cfg.delai_escalade_minutes|duree }}, elle monte au niveau suivant.{% if user.is_staff %} <a href="{% url 'admin:auth_user_changelist' %}">Gérer les utilisateurs et leur niveau →</a>{% endif %}</p>
     </div>
     <div class="grid grid-3">
         {% for h in hierarchie %}
@@ -87,9 +87,9 @@
     <div class="panel">
         <h3 style="margin-bottom:8px">Tester la chaîne d’alerte</h3>
         <p class="small muted" style="margin:0 0 14px">Crée une alerte de test envoyée au premier niveau, puis escaladée comme une vraie. Astuce démo : mets temporairement le délai d’escalade à 2 min.</p>
-        {% if profil.peut_configurer %}
-        <form method="post" action="{% url 'alerte-test' %}">{% csrf_token %}<button class="btn" type="submit">{% icon "bell" %} Déclencher une alerte de test</button></form>
-        {% else %}<p class="small muted">Réservé à l’administrateur.</p>{% endif %}
+        {% if profil.peut_valider %}
+        <form method="post" action="{% url 'alerte-test' %}">{% csrf_token %}<button class="btn" type="submit">{% icon "flask" %} Créer un incident de test</button></form>
+        {% else %}<p class="small muted">Réservé aux membres de la hiérarchie (employé, manager, chef).</p>{% endif %}
     </div>
 </section>
 {% endblock %}

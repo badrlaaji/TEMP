@@ -98,9 +98,9 @@ class Profil(models.Model):
     SUPERVISEUR = 2
     OPERATEUR = 3
     NIVEAUX = [
-        (ADMIN, "Administrateur"),
-        (SUPERVISEUR, "Superviseur"),
-        (OPERATEUR, "Opérateur"),
+        (ADMIN, "Chef"),
+        (SUPERVISEUR, "Manager"),
+        (OPERATEUR, "Employé"),
     ]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil")
@@ -109,7 +109,7 @@ class Profil(models.Model):
         choices=NIVEAUX,
         null=True,
         blank=True,
-        help_text="Les opérateurs sont prévenus en premier, puis le superviseur, puis l'administrateur. "
+        help_text="Les employés sont prévenus en premier, puis le manager, puis le chef. "
         "Vide = consultation seulement, jamais notifié.",
     )
     telephone = models.CharField("Téléphone", max_length=30, blank=True)
@@ -160,7 +160,7 @@ class Alerte(models.Model):
         (HUM_HAUTE, "Humidité trop haute"),
         (HUM_BASSE, "Humidité trop basse"),
         (HORS_LIGNE, "Capteur hors ligne"),
-        (TEST, "Alerte de test"),
+        (TEST, "Incident de test"),
     ]
 
     OUVERTE = "ouverte"

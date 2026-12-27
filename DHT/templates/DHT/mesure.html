@@ -1,0 +1,111 @@
+{% extends "DHT/base.html" %}
+{% load static coldchain %}
+{% block title %}{{ g.titre }}{% endblock %}
+{% block content %}
+<div id="mesure"
+     data-api="{% url 'api-historique' %}"
+     data-csv="{% url 'export-csv' %}"
+     data-grandeur="{{ grandeur }}"
+     data-metric="{{ g.cle }}"
+     data-unit="{{ g.unite }}"
+     data-digits="{{ g.decimales }}"
+     data-label="{{ g.titre }}">
+
+<nav class="crumbs small" aria-label="Fil d’Ariane"><a href="{% url 'dht-home' %}">Tableau de bord</a> <span aria-hidden="true">/</span> {{ g.titre }} <span class="crumbs-sep" aria-hidden="true">·</span> <a href="{% url 'mesure-detail' autre %}">{% if autre == "humidite" %}Humidité{% else %}Température{% endif %} →</a></nav>
+
+<header class="page-heading">
+    <div>
+        <p class="eyebrow">Analyse détaillée</p>
+        <h1 class="metric-title"><span class="mcard-icon mcard-icon-lg mcard-{{ g.cle }}">{% if g.cle == "temp" %}{% icon "thermo" %}{% else %}{% icon "droplet" %}{% endif %}</span>{{ g.titre }}</h1>
+        <p class="subtitle">Plage autorisée : {{ bas|floatformat:g.decimales }} – {{ haut|floatformat:g.decimales }} {{ g.unite }}</p>
+    </div>
+    {% if derniere %}
+    <div class="now-box {% if hors %}is-out{% endif %}">
+        <span class="now-label">Maintenant</span>
+        <span class="now-value tabular">{{ valeur|floatformat:1 }}<small>{{ g.unite }}</small></span>
+        <span class="now-sub">{% if hors_ligne %}{% icon "offline" 12 %} capteur hors ligne · {% elif hors %}{% icon "alert" 12 %} hors plage · {% else %}{% icon "check" 12 %} dans la plage · {% endif %}<time data-relative datetime="{{ derniere.date|date:'c' }}">{{ derniere.date|date:"d/m H:i" }}</time></span>
+    </div>
+    {% endif %}
+</header>
+
+{# ---------------- barre d'outils : intervalle + export ---------------- #}
+<div class="toolbar" role="region" aria-label="Intervalle de temps et export">
+    <div class="segmented" role="group" aria-label="Intervalles rapides" id="quick">
+        {% for code, libelle, _ in periodes %}<button type="button" data-periode="{{ code }}">{{ libelle }}</button>{% endfor %}<button type="button" data-periode="tout">Tout</button>
+    </div>
+    <form class="custom-range" id="range-form">
+        <label for="f-debut">{% icon "calendar" 14 %} Du</label>
+        <input type="datetime-local" id="f-debut" name="debut" required>
+        <label for="f-fin">au</label>
+        <input type="datetime-local" id="f-fin" name="fin" required>
+        <button class="btn" type="submit">Appliquer</button>
+    </form>
+    <span class="spacer"></span>
+    <a class="btn btn-primary" id="csv" href="#" download>{% icon "download" %} <span id="csv-label">Exporter CSV</span></a>
+</div>
+<p class="period-summary" id="summary" aria-live="polite">Chargement…</p>
+
+{# ---------------- indicateurs ---------------- #}
+<section class="grid grid-5 kpis" aria-label="Indicateurs de l’intervalle" id="kpis">
+    <div class="kpi"><div class="kpi-label">Moyenne</div><div class="kpi-value tabular" data-kpi="moy">–</div></div>
+    <div class="kpi"><div class="kpi-label">Minimum</div><div class="kpi-value tabular" data-kpi="min">–</div></div>
+    <div class="kpi"><div class="kpi-label">Maximum</div><div class="kpi-value tabular" data-kpi="max">–</div></div>
+    <div class="kpi"><div class="kpi-label">Conformité</div><div class="kpi-value tabular" data-kpi="conf">–</div><div class="meter" id="kpi-meter"><span style="width:0"></span></div></div>
+    <div class="kpi">{% if g.cle == "temp" %}<div class="kpi-label" title="Température cinétique moyenne (MKT)">TCM</div><div class="kpi-value tabular" data-kpi="tcm">–</div>{% else %}<div class="kpi-label">Mesures</div><div class="kpi-value tabular" data-kpi="n">–</div>{% endif %}</div>
+</section>
+
+{# ---------------- graphe + inspecteur de point ---------------- #}
+<section class="explorer">
+    <div class="panel chart-panel">
+        <div class="chart-head">
+            <div class="legend-inline">
+                <span><i class="sw" style="background:var(--series-{{ g.cle }})"></i>{{ g.titre }} ({{ g.unite }})</span>
+                <span id="lg-env" hidden><i class="sw sw-band" style="background:var(--series-{{ g.cle }}-band)"></i>min–max de l’intervalle</span>
+                <span><i class="sw sw-band" style="background:rgba(10,172,35,.14)"></i>plage autorisée</span>
+                <span><i class="sw sw-dot" style="background:var(--critical)"></i>hors limites</span>
+                <span><i class="sw sw-band" style="background:rgba(220,60,61,.16)"></i>incident</span>
+            </div>
+            <div class="chart-actions">
+                <button class="icon-btn" type="button" id="z-in" title="Zoomer (+)" aria-label="Zoomer">{% icon "zoom-in" %}</button>
+                <button class="icon-btn" type="button" id="z-out" title="Dézoomer (−)" aria-label="Dézoomer">{% icon "zoom-out" %}</button>
+                <button class="icon-btn" type="button" id="z-reset" title="Vue complète (0)" aria-label="Vue complète">{% icon "reset" %}</button>
+                <button class="icon-btn" type="button" id="png" title="Télécharger l’image" aria-label="Télécharger l’image du graphe">{% icon "image" %}</button>
+            </div>
+        </div>
+        <div class="chart chart-xl" id="chart" tabindex="0" role="application" aria-label="Graphe de {{ g.titre|lower }}. Flèches gauche et droite pour parcourir les points, Maj pour aller plus vite."></div>
+        <p class="chart-hint small muted">Clic : choisir un point · <kbd>←</kbd> <kbd>→</kbd> parcourir (<kbd>Maj</kbd> ×10) · molette : zoom · glisser : se déplacer · plus on zoome, plus le détail est fin</p>
+    </div>
+
+    <aside class="panel inspector" aria-labelledby="t-point">
+        <h2 id="t-point" class="inspector-title">Point sélectionné</h2>
+        <div id="pt-empty" class="small muted">Clique sur le graphe pour choisir un point.</div>
+        <div id="pt" hidden>
+            <p class="pt-date" id="pt-date"></p>
+            <p class="pt-value tabular"><span id="pt-val"></span><small>{{ g.unite }}</small></p>
+            <p id="pt-status"></p>
+            <dl class="pt-facts">
+                <div id="pt-agg-row"><dt>Agrégation</dt><dd id="pt-agg"></dd></div>
+                <div><dt>Écart à la plage</dt><dd id="pt-ecart"></dd></div>
+                <div><dt>Position</dt><dd id="pt-pos"></dd></div>
+            </dl>
+        </div>
+        <div class="pt-nav" role="group" aria-label="Parcourir les points">
+            <button class="icon-btn" type="button" data-nav="first" title="Premier point (Début)" aria-label="Premier point">{% icon "first" %}</button>
+            <button class="icon-btn" type="button" data-nav="prev" title="Point précédent (←)" aria-label="Point précédent">{% icon "chevron-left" %}</button>
+            <button class="icon-btn" type="button" data-nav="next" title="Point suivant (→)" aria-label="Point suivant">{% icon "chevron" %}</button>
+            <button class="icon-btn" type="button" data-nav="last" title="Dernier point (Fin)" aria-label="Dernier point">{% icon "last" %}</button>
+        </div>
+        <div class="pt-jump">
+            <button class="btn btn-sm btn-ghost" type="button" data-nav="prev-out">{% icon "chevron-left" 13 %} Écart précédent</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-nav="next-out">Écart suivant {% icon "chevron" 13 %}</button>
+        </div>
+    </aside>
+</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'DHT/vendor/echarts.min.js' %}"></script>
+<script src="{% static 'DHT/vendor/echarts-langFR.js' %}"></script>
+<script src="{% static 'DHT/mesure.js' %}"></script>
+{% endblock %}

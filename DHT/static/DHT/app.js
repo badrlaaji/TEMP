@@ -35,51 +35,52 @@
     tick();
     setInterval(tick, 15000);
 
+    /* ---- confirmation avant une action (ex. incident de test) ---- */
+    document.addEventListener("submit", function (e) {
+        var msg = e.target.getAttribute && e.target.getAttribute("data-confirm");
+        if (msg && !window.confirm(msg)) { e.preventDefault(); }
+    });
+
     /* ---- état en direct du tableau de bord ---- */
     var live = document.querySelector("[data-live-url]");
-    if (live) {
-        var url = live.getAttribute("data-live-url");
-        var alertesConnues = (live.getAttribute("data-alertes") || "").split(",").filter(Boolean).join(",");
-        var LIBELLES = {
-            conforme: ["Conforme", "Toutes les valeurs sont dans les limites"],
-            hors_limites: ["Hors limites", "Au moins une valeur dépasse un seuil"],
-            hors_ligne: ["Capteur hors ligne", "Aucune mesure reçue récemment"],
-            aucune_donnee: ["Aucune donnée", "Le capteur n’a encore rien envoyé"],
-        };
-        function fr(x, d) { return x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
-        function majMetric(nom, valeur) {
-            var box = live.querySelector('[data-metric="' + nom + '"]');
-            if (!box) { return; }
-            var min = parseFloat(box.getAttribute("data-min")), max = parseFloat(box.getAttribute("data-max"));
-            box.querySelector("[data-value]").textContent = fr(valeur, 1);
-            box.classList.toggle("is-out", valeur < min || valeur > max);
-            var lo = parseFloat(box.getAttribute("data-scale-min")), hi = parseFloat(box.getAttribute("data-scale-max"));
-            var pct = Math.min(100, Math.max(0, (valeur - lo) / (hi - lo) * 100));
-            var mk = box.querySelector(".range-marker");
-            if (mk) { mk.style.left = pct + "%"; }
-        }
-        function poll() {
-            fetch(url, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (e) {
-                if (!e) { return; }
-                var ids = (e.alertes_ids || []).join(",");
-                if (ids !== alertesConnues) { window.location.reload(); return; }
-                var st = live.querySelector(".hero-state");
-                if (st && st.getAttribute("data-statut") !== e.statut) { window.location.reload(); return; }
-                if (e.mesure) {
-                    majMetric("temp", e.mesure.temperature);
-                    majMetric("hum", e.mesure.humidity);
-                    var t = live.querySelector("[data-last-time]");
-                    if (t) {
-                        t.setAttribute("datetime", e.mesure.date);
-                        t.title = new Date(e.mesure.date).toLocaleString("fr-FR");
-                    }
-                    var abs = live.querySelector("[data-last-abs]");
-                    if (abs) { abs.textContent = new Date(e.mesure.date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
-                    tick();
-                }
-                if (st && LIBELLES[e.statut]) { st.querySelector("strong").textContent = LIBELLES[e.statut][0]; }
-            }).catch(function () {});
-        }
-        setInterval(poll, 15000);
+    if (!live) { return; }
+
+    var url = live.getAttribute("data-live-url");
+    var alertesConnues = (live.getAttribute("data-alertes") || "").split(",").filter(Boolean).join(",");
+    function fr(x, d) { return x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+    function majMetric(nom, valeur) {
+        var box = live.querySelector('[data-metric="' + nom + '"]');
+        if (!box) { return; }
+        var min = parseFloat(box.getAttribute("data-min")), max = parseFloat(box.getAttribute("data-max"));
+        var v = box.querySelector("[data-value]");
+        if (v) { v.textContent = fr(valeur, 1); }
+        box.classList.toggle("is-out", valeur < min || valeur > max);
+        var lo = parseFloat(box.getAttribute("data-scale-min")), hi = parseFloat(box.getAttribute("data-scale-max"));
+        var pct = Math.min(100, Math.max(0, (valeur - lo) / (hi - lo) * 100));
+        var mk = box.querySelector(".range-marker");
+        if (mk) { mk.style.left = pct + "%"; }
     }
+    function formulaireEnCours() {
+        /* ne pas recharger la page si l'utilisateur est en train de valider un incident */
+        var a = document.activeElement;
+        return a && a.form && a.form.classList.contains("ack");
+    }
+    function poll() {
+        fetch(url, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (e) {
+            if (!e) { return; }
+            var st = live.querySelector("[data-statut]");
+            var changement = (e.alertes_ids || []).join(",") !== alertesConnues || (st && st.getAttribute("data-statut") !== e.statut);
+            if (changement && !formulaireEnCours()) { window.location.reload(); return; }
+            if (e.mesure) {
+                majMetric("temp", e.mesure.temperature);
+                majMetric("hum", e.mesure.humidity);
+                live.querySelectorAll("[data-last-time]").forEach(function (t) {
+                    t.setAttribute("datetime", e.mesure.date);
+                    t.title = new Date(e.mesure.date).toLocaleString("fr-FR");
+                });
+                tick();
+            }
+        }).catch(function () {});
+    }
+    setInterval(poll, 15000);
 })();

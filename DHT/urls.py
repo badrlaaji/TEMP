@@ -7,6 +7,7 @@ from .api import Dhtviews, Dlist
 urlpatterns = [
     # Pages
     path("", views.dht_view, name="dht-home"),
+    path("mesures/<slug:grandeur>/", views.mesure_detail, name="mesure-detail"),
     path("historique/", views.historique, name="historique"),
     path("historique/export.csv", views.export_csv, name="export-csv"),
     path("rapport/", views.rapport, name="rapport"),

@@ -30,3 +30,8 @@ class ValidationForm(forms.Form):
         max_length=1000,
         widget=forms.TextInput(attrs={"placeholder": "Action menée (facultatif) – ex. porte refermée"}),
     )
+    recu = forms.BooleanField(
+        required=True,
+        label="J’ai bien vu et reçu cet incident",
+        error_messages={"required": "Coche « J’ai bien vu et reçu cet incident » pour valider."},
+    )

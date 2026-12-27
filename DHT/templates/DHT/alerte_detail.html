@@ -1,11 +1,11 @@
 {% extends "DHT/base.html" %}
 {% load static coldchain %}
-{% block title %}Alerte #{{ alerte.pk }}{% endblock %}
+{% block title %}Incident #{{ alerte.pk }}{% endblock %}
 {% block content %}
-<p class="small" style="margin:0 0 14px"><a href="{% url 'alertes' %}">← Toutes les alertes</a></p>
+<p class="small" style="margin:0 0 14px"><a href="{% url 'alertes' %}">← Tous les incidents</a></p>
 <header class="page-heading">
     <div>
-        <p class="eyebrow">Alerte #{{ alerte.pk }} · {{ alerte.cree_le|date:"l d F Y à H:i" }}</p>
+        <p class="eyebrow">Incident #{{ alerte.pk }} · {{ alerte.cree_le|date:"l d F Y à H:i" }}</p>
         <h1>{{ alerte.get_type_display }}</h1>
         <p class="subtitle">
             {% if alerte.type == "hors_ligne" %}Aucune mesure reçue depuis {{ alerte.valeur|floatformat:0 }} min au déclenchement.
@@ -45,7 +45,8 @@
                     <input type="hidden" name="next" value="{{ request.path }}">
                     <label class="visually-hidden" for="id_commentaire">Commentaire</label>
                     <input type="text" id="id_commentaire" name="commentaire" maxlength="1000" style="flex:1;min-width:220px" placeholder="Action menée (facultatif) – ex. porte de la chambre froide refermée">
-                    <button class="btn btn-validate" type="submit">{% icon "check" %} Valider l’alerte</button>
+                    <label class="ack-check" style="flex-basis:100%;order:-1"><input type="checkbox" name="recu" required> J’ai bien vu et reçu cet incident</label>
+                    <button class="btn btn-validate" type="submit">{% icon "check" %} Valider l’incident</button>
                 </form>
                 {% else %}<p class="small muted" style="margin-top:18px">Ton compte est en consultation seule : tu ne peux pas valider.</p>{% endif %}
             {% elif alerte.commentaire %}
@@ -55,7 +56,7 @@
 
         {% if alerte.type != "test" %}
         <section class="panel chart-panel" style="margin-top:16px">
-            <div class="chart-head"><h3>{% if alerte.type == "hum_haute" or alerte.type == "hum_basse" %}Humidité{% else %}Température{% endif %} autour de l’alerte</h3><a class="small" href="{% url 'historique' %}?{{ query }}">Ouvrir dans l’historique →</a></div>
+            <div class="chart-head"><h3>{% if alerte.type == "hum_haute" or alerte.type == "hum_basse" %}Humidité{% else %}Température{% endif %} autour de l’alerte</h3><a class="small" href="{% url 'mesure-detail' grandeur_graphe %}?{{ query }}">Ouvrir le graphe détaillé →</a></div>
             <div class="chart chart-sm" id="c-alerte" role="img" aria-label="Mesures autour de l’alerte"></div>
         </section>
         {% endif %}

@@ -274,10 +274,70 @@ class PagesTests(TestCase):
     def test_validation_depuis_le_tableau_de_bord(self):
         self.client.force_login(self.user)
         a = Alerte.objects.first()
-        r = self.client.post(reverse("alerte-valider", args=[a.pk]), {"commentaire": "ok", "next": "/"})
+        r = self.client.post(reverse("alerte-valider", args=[a.pk]), {"commentaire": "ok", "recu": "on", "next": "/"})
         self.assertRedirects(r, "/")
         a.refresh_from_db()
         self.assertEqual(a.statut, Alerte.VALIDEE)
+        self.assertEqual(a.commentaire, "ok")
+
+    def test_validation_exige_accuse_de_reception(self):
+        self.client.force_login(self.user)
+        a = Alerte.objects.first()
+        r = self.client.post(reverse("alerte-valider", args=[a.pk]), {"commentaire": "ok", "next": "/"})
+        self.assertRedirects(r, "/")
+        a.refresh_from_db()
+        self.assertEqual(a.statut, Alerte.OUVERTE)
+
+    def test_pages_graphe_par_grandeur(self):
+        self.client.force_login(self.user)
+        for g in ("temperature", "humidite"):
+            with self.subTest(g=g):
+                self.assertEqual(self.client.get(reverse("mesure-detail", args=[g])).status_code, 200)
+        self.assertEqual(self.client.get("/mesures/pression/").status_code, 404)
+
+    def test_tableau_de_bord_trois_cartes(self):
+        self.client.force_login(self.user)
+        for _ in range(6):
+            alerts.alerte_de_test(self.user)
+        r = self.client.get("/")
+        self.assertEqual(len(r.context["incidents"]), 5)
+        self.assertContains(r, reverse("mesure-detail", args=["temperature"]))
+        self.assertContains(r, reverse("mesure-detail", args=["humidite"]))
+        self.assertContains(r, "J’ai bien vu et reçu cet incident")
+        self.assertContains(r, "Créer un incident de test")
+
+    def test_export_csv_par_grandeur_et_intervalle(self):
+        self.client.force_login(self.user)
+        premiere = Dht11.objects.order_by("date").first().date
+        debut = premiere.isoformat()
+        fin = (premiere + timedelta(seconds=95)).isoformat()
+        r = self.client.get("/historique/export.csv", {"grandeur": "humidite", "debut": debut, "fin": fin})
+        lignes = r.content.decode("utf-8-sig").strip().splitlines()
+        self.assertIn("Humidité (%)", lignes[0])
+        self.assertNotIn("Température", lignes[0])
+        self.assertEqual(len(lignes), 1 + 10)  # 10 mesures (toutes les 10 s) dans l'intervalle
+        self.assertIn("humidite_", r["Content-Disposition"])
+
+    def test_api_resolution_demandee(self):
+        self.client.force_login(self.user)
+        d = self.client.get("/api/historique/?periode=24h&max=50").json()
+        self.assertGreater(d["pas_secondes"], 0)  # 200 mesures > 75 : agrégées
+        d = self.client.get("/api/historique/?periode=24h&max=4000").json()
+        self.assertEqual(d["pas_secondes"], 0)
+
+    def test_employe_peut_creer_un_incident_de_test(self):
+        emp = User.objects.create_user("emp", password="motdepasse-123")
+        emp.profil.niveau = Profil.OPERATEUR
+        emp.profil.save()
+        self.client.force_login(emp)
+        r = self.client.post(reverse("alerte-test"), {"next": "/"})
+        self.assertRedirects(r, "/")
+        self.assertTrue(Alerte.objects.filter(type=Alerte.TEST).exists())
+
+    def test_consultation_ne_peut_pas_creer_d_incident_de_test(self):
+        u = User.objects.create_user("lecteur", password="motdepasse-123")
+        self.client.force_login(u)
+        self.assertEqual(self.client.post(reverse("alerte-test")).status_code, 403)
 
     def test_export_csv(self):
         self.client.force_login(self.user)

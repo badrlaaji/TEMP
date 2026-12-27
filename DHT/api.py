@@ -89,7 +89,11 @@ def api_historique(request):
     periode = history.periode_depuis_requete(request.GET)
     cfg = Configuration.get()
     lignes = list(history.mesures(periode).order_by("date").values_list("date", "temperature", "humidity"))
-    data = history.serie(periode, cfg, lignes)
+    try:
+        points_max = min(max(int(request.GET.get("max", history.POINTS_MAX)), 50), history.POINTS_MAX_LIMITE)
+    except ValueError:
+        points_max = history.POINTS_MAX
+    data = history.serie(periode, cfg, lignes, points_max)
     stats = history.statistiques(periode, cfg, lignes)
     for k in ("premiere", "derniere"):
         if k in stats:
