@@ -4,15 +4,12 @@
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <DHT.h>
+#include "secrets.h"  // WIFI_SSID, WIFI_PASS, API_KEY : copier secrets.example.h en secrets.h
 
-const char* WIFI_SSID = "MON_WIFI";
-const char* WIFI_PASS = "MOT_DE_PASSE";
-// PythonAnywhere : https://VOTRE_USER.pythonanywhere.com/post/
-// En local        : http://192.168.1.10:8000/post/  (IP du PC qui lance Django)
-const char* API_URL   = "https://VOTRE_USER.pythonanywhere.com/post/";
-const char* API_KEY   = "";  // = DHT_API_KEY du fichier .env (obligatoire en production)
+// IP Wi-Fi du PC qui lance Django (commande ipconfig). Elle peut changer : la vérifier si l'envoi échoue.
+const char* API_URL   = "http://192.168.3.64:8000/post/";
 
-#define DHTPIN D4
+#define DHTPIN D1
 DHT dht(DHTPIN, DHT11);
 
 void setup() {

@@ -61,7 +61,17 @@ Pour un serveur en HTTPS, on peut utiliser un webhook :
 | GET | `/api/etat/` | état courant (tableau de bord) |
 | GET | `/api/historique/?periode=24h` ou `?debut=…&fin=…` | séries agrégées + statistiques |
 
-Un exemple de code ESP8266 est dans `firmware/esp8266_dht11.ino`.
+Un exemple de code ESP8266 est dans `firmware/esp8266_dht11/esp8266_dht11.ino` (DHT11 : `+` sur `3V3`, données sur `D1`, `-` sur `GND`).
+
+### Relier l’ESP8266 au PC (en local)
+
+1. Le PC et l’ESP8266 doivent être sur le même Wi-Fi, en 2,4 GHz (l’ESP8266 ne capte pas le 5 GHz).
+2. Lancer le serveur sur `0.0.0.0:8000`, pas sur `127.0.0.1`.
+3. `ipconfig` donne l’IPv4 de la carte Wi-Fi : la mettre dans `API_URL`.
+4. Copier `firmware/esp8266_dht11/secrets.example.h` en `secrets.h` (ignoré par Git) et y mettre le Wi-Fi et la valeur de `DHT_API_KEY` (fichier `.env`).
+5. Autoriser le port 8000 en entrée dans le pare-feu Windows (réseau privé).
+
+Moniteur série à 115200 bauds : `201` = mesure enregistrée, `403` = mauvaise clé, `-1` = PC injoignable (IP ou pare-feu).
 
 ## Tests
 

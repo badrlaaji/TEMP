@@ -95,10 +95,10 @@ Telegram : suivre le README (token dans `.env`). Le worker utilise le long polli
 
 ## 5. ESP8266
 
-Dans `firmware/esp8266_dht11.ino` :
+Copier `firmware/esp8266_dht11/secrets.example.h` en `secrets.h` (ignoré par Git), puis remplir :
 
-- `WIFI_SSID`, `WIFI_PASS` : ton Wi-Fi (ne pas les commiter).
-- `API_URL` : `https://VOTRE_USER.pythonanywhere.com/post/`
+- `WIFI_SSID`, `WIFI_PASS` : ton Wi-Fi.
+- `API_URL` (dans `esp8266_dht11.ino`) : `https://VOTRE_USER.pythonanywhere.com/post/`
 - `API_KEY` : la même valeur que `DHT_API_KEY`.
 
 Le sketch utilise HTTPS sans vérifier le certificat (`setInsecure()`). La clé API empêche l'envoi par un tiers,
